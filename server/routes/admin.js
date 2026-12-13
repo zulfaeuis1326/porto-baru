@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { MIN_PASSWORD_LENGTH } from "../config.js";
-import { RateLimiter, hashPassword } from "../security.js";
+import { hashPassword } from "../security.js";
 import { cleanContent, cleanText, isRecord, isValidId } from "../validation.js";
 import { credentialsOf, passwordMatches } from "./auth.js";
 
@@ -8,12 +8,12 @@ const ANALYTICS_RANGES = [7, 30, 90];
 const SESSION_ID_PATTERN = /^[a-f0-9]{64}$/;
 
 export function adminRoutes(context) {
-  const { store, sessions, cookie, dayKey } = context;
+  const { store, sessions, cookie, dayKey, createLimiter } = context;
   const router = Router();
-  const passwordLimiter = new RateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
+  const passwordLimiter = createLimiter("password", { windowMs: 15 * 60 * 1000, max: 5 });
 
-  router.use((req, res, next) => {
-    const session = sessions.resolve(cookie.read(req));
+  router.use(async (req, res, next) => {
+    const session = await sessions.resolve(cookie.read(req));
     if (!session) return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
     req.session = session;
     return next();
@@ -141,14 +141,14 @@ export function adminRoutes(context) {
     return res.json({ content, updatedAt: store.snapshot.updatedAt });
   });
 
-  router.get("/security", (req, res) => {
+  router.get("/security", async (req, res) => {
     const credentials = credentialsOf(context);
     const auth = store.snapshot.auth || {};
     res.json({
       username: credentials.username,
       passwordSource: credentials.passwordHash ? "dashboard" : "env",
       passwordChangedAt: auth.passwordChangedAt || null,
-      sessions: sessions.list()
+      sessions: (await sessions.list())
         .sort((a, b) => b.lastSeen - a.lastSeen)
         .map(({ id, createdAt, lastSeen, userAgent, ip }) => ({
           id,
@@ -164,7 +164,7 @@ export function adminRoutes(context) {
 
   router.post("/password", async (req, res) => {
     const key = req.session.id;
-    if (passwordLimiter.isLimited(key)) {
+    if (await passwordLimiter.isLimited(key)) {
       return res.status(429).json({ error: "Terlalu banyak percobaan. Coba lagi dalam 15 menit." });
     }
     const currentPassword = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
@@ -172,7 +172,7 @@ export function adminRoutes(context) {
     const credentials = credentialsOf(context);
 
     if (!(await passwordMatches(credentials, currentPassword))) {
-      passwordLimiter.hit(key);
+      await passwordLimiter.hit(key);
       return res.status(400).json({ error: "Password saat ini salah." });
     }
     if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > 256) {
@@ -187,20 +187,20 @@ export function adminRoutes(context) {
       data.auth = { ...data.auth, username: credentials.username, passwordHash, passwordChangedAt: new Date().toISOString() };
       data.audit.unshift({ at: new Date().toISOString(), type: "password_changed", ip: req.ip });
     }, { touch: false });
-    passwordLimiter.reset(key);
-    const revoked = sessions.revokeAllExcept(req.session.id);
+    await passwordLimiter.reset(key);
+    const revoked = await sessions.revokeAllExcept(req.session.id);
     return res.json({ changed: true, revokedSessions: revoked });
   });
 
   router.post("/sessions/revoke-others", async (req, res) => {
-    const revoked = sessions.revokeAllExcept(req.session.id);
+    const revoked = await sessions.revokeAllExcept(req.session.id);
     await store.audit("sessions_revoked", { ip: req.ip, count: revoked });
     res.json({ revoked });
   });
 
   router.delete("/sessions/:id", async (req, res) => {
     if (!SESSION_ID_PATTERN.test(req.params.id)) return res.status(400).json({ error: "Permintaan tidak valid." });
-    if (!sessions.revoke(req.params.id)) return res.status(404).json({ error: "Sesi tidak ditemukan." });
+    if (!(await sessions.revoke(req.params.id))) return res.status(404).json({ error: "Sesi tidak ditemukan." });
     await store.audit("session_revoked", { ip: req.ip });
     if (req.params.id === req.session.id) cookie.clear(res);
     return res.json({ revoked: true, current: req.params.id === req.session.id });

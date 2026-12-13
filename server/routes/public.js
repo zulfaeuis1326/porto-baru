@@ -1,13 +1,14 @@
 import { Router } from "express";
-import { RateLimiter } from "../security.js";
 import { cleanContactMessage, isRecord } from "../validation.js";
 import { randomBytes } from "node:crypto";
 
-export function publicRoutes({ store, dayKey }) {
+export function publicRoutes({ store, dayKey, createLimiter }) {
   const router = Router();
-  const contactLimiter = new RateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
-  const pageviewLimiter = new RateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
-  const sweep = setInterval(() => { contactLimiter.sweep(); pageviewLimiter.sweep(); }, 10 * 60 * 1000);
+  const contactLimiter = createLimiter("contact", { windowMs: 15 * 60 * 1000, max: 5 });
+  const pageviewLimiter = createLimiter("pageview", { windowMs: 15 * 60 * 1000, max: 30 });
+  const sweep = setInterval(async () => {
+    try { await contactLimiter.sweep(); await pageviewLimiter.sweep(); } catch (error) { console.error(error.message); }
+  }, 10 * 60 * 1000);
   sweep.unref();
 
   router.get("/health", (_req, res) => {
@@ -20,8 +21,8 @@ export function publicRoutes({ store, dayKey }) {
   });
 
   router.post("/contact", async (req, res) => {
-    if (contactLimiter.isLimited(req.ip)) {
-      res.set("Retry-After", String(contactLimiter.retryAfterSeconds(req.ip)));
+    if (await contactLimiter.isLimited(req.ip)) {
+      res.set("Retry-After", String(await contactLimiter.retryAfterSeconds(req.ip)));
       return res.status(429).json({ error: "Terlalu banyak pesan terkirim. Coba lagi beberapa saat." });
     }
     // Honeypot: kolom "website" tersembunyi dari manusia. Bila terisi, anggap bot dan jangan simpan.
@@ -32,16 +33,16 @@ export function publicRoutes({ store, dayKey }) {
     if (!message) {
       return res.status(400).json({ error: "Nama, email yang valid, dan pesan minimal 5 karakter wajib diisi." });
     }
-    contactLimiter.hit(req.ip);
+    await contactLimiter.hit(req.ip);
     const entry = { id: randomBytes(12).toString("hex"), ...message, createdAt: new Date().toISOString(), read: false };
     await store.update((data) => { data.messages.unshift(entry); }, { touch: false });
     return res.status(201).json({ sent: true });
   });
 
-  router.post("/analytics/pageview", (req, res) => {
-    if (!pageviewLimiter.isLimited(req.ip)) {
-      pageviewLimiter.hit(req.ip);
-      store.recordVisit(dayKey());
+  router.post("/analytics/pageview", async (req, res) => {
+    if (!(await pageviewLimiter.isLimited(req.ip))) {
+      await pageviewLimiter.hit(req.ip);
+      await store.recordVisit(dayKey());
     }
     res.status(204).end();
   });

@@ -43,7 +43,7 @@ before(async () => {
   if (DATABASE_URL) {
     const client = new pg.Client({ connectionString: DATABASE_URL });
     await client.connect();
-    await client.query("DROP TABLE IF EXISTS portfolio_state, portfolio_messages, portfolio_visits, portfolio_audit_log");
+    await client.query("DROP TABLE IF EXISTS portfolio_state, portfolio_messages, portfolio_visits, portfolio_audit_log, portfolio_sessions, portfolio_rate_limits");
     await client.end();
   }
   const created = await createApp({

@@ -20,7 +20,9 @@ export function loadConfig(overrides = {}) {
       : path.join(homedir(), ".najib-it-portfolio", "admin-data.json"),
     // Bila diisi, data disimpan di PostgreSQL; bila kosong, di berkas JSON (dataPath).
     databaseUrl: process.env.DATABASE_URL || "",
-    trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+    databaseCaCert: process.env.DATABASE_CA_CERT || "",
+    // Vercel selalu berada di belakang satu proxy.
+    trustProxy: parseTrustProxy(process.env.TRUST_PROXY || (process.env.VERCEL ? "1" : "")),
     timeZone: process.env.ANALYTICS_TIMEZONE || "Asia/Jakarta",
     cookieSecure: isProduction && process.env.COOKIE_SECURE !== "false",
     admin: {

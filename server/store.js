@@ -58,6 +58,9 @@ export class Store {
     return this;
   }
 
+  // Berkas JSON hanya ditulis satu proses, jadi data di memori selalu terbaru.
+  async refresh() {}
+
   get snapshot() {
     return this.data;
   }

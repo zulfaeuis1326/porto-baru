@@ -1,71 +1,73 @@
 import { readFile } from "node:fs/promises";
 import pg from "pg";
+import { SCHEMA } from "./schema.js";
 import { Store, freshData, normalize } from "./store.js";
 
 // Nama tabel berawalan portfolio_ supaya tidak bentrok bila database dipakai bersama aplikasi lain.
-const SCHEMA = `
-  CREATE TABLE IF NOT EXISTS portfolio_state (
-    id smallint PRIMARY KEY CHECK (id = 1),
-    content jsonb NOT NULL,
-    auth jsonb NOT NULL DEFAULT '{}'::jsonb,
-    updated_at timestamptz NOT NULL DEFAULT now()
-  );
-  CREATE TABLE IF NOT EXISTS portfolio_messages (
-    id char(24) PRIMARY KEY,
-    name varchar(100) NOT NULL,
-    email varchar(254) NOT NULL,
-    message text NOT NULL,
-    is_read boolean NOT NULL DEFAULT false,
-    created_at timestamptz NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS portfolio_messages_created_idx ON portfolio_messages (created_at DESC);
-  CREATE TABLE IF NOT EXISTS portfolio_visits (
-    day date PRIMARY KEY,
-    visits integer NOT NULL CHECK (visits >= 0)
-  );
-  CREATE TABLE IF NOT EXISTS portfolio_audit_log (
-    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    at timestamptz NOT NULL,
-    type varchar(40) NOT NULL,
-    details jsonb NOT NULL DEFAULT '{}'::jsonb
-  );
-`;
 
 const auditKey = ({ at, type, ip, count }) => JSON.stringify([at, type, ip ?? null, count ?? null]);
 
-// Penyimpanan PostgreSQL. Antrean tulis dan batch kunjungan diwarisi dari Store; yang berbeda hanya
-// cara memuat dan menulis. Data disimpan di memori, jadi hanya satu instance server yang boleh menulis.
+// Supabase memakai CA sendiri; isi DATABASE_CA_CERT agar sertifikat server tetap diverifikasi.
+export function poolOptions(connectionString, caCert) {
+  const { hostname } = new URL(connectionString);
+  const options = { connectionString, max: 5, connectionTimeoutMillis: 8000, idleTimeoutMillis: 10_000 };
+  if (/\.supabase\.(co|com)$/.test(hostname)) {
+    options.ssl = caCert ? { ca: caCert.replace(/\\n/g, "\n") } : true;
+  }
+  return options;
+}
+
+// Penyimpanan PostgreSQL. Aman untuk banyak instance (termasuk serverless): data dibaca ulang tiap
+// request, dan setiap perubahan dikerjakan dalam transaksi yang dikunci.
 export class PgStore extends Store {
-  constructor(connectionString, { flushMs, importPath } = {}) {
+  constructor(connectionString, { flushMs, importPath, caCert } = {}) {
     super(importPath, { flushMs });
-    this.pool = new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 5000 });
+    this.pool = new pg.Pool(poolOptions(connectionString, caCert));
     // Koneksi idle yang putus (misalnya database di-restart) tidak boleh mematikan proses.
     this.pool.on("error", (error) => console.error("Koneksi PostgreSQL terputus:", error.message));
   }
 
   async load() {
     try {
-      await this.pool.query(SCHEMA);
+      await this.transaction(async (client) => {
+        await client.query(SCHEMA);
+        const state = await client.query("SELECT 1 FROM portfolio_state WHERE id = 1");
+        if (state.rowCount === 0) await this.initialize(client);
+      });
+      await this.refresh();
     } catch (error) {
       await this.pool.end().catch(() => {});
-      throw new Error(`Tidak dapat terhubung ke PostgreSQL. Periksa DATABASE_URL dan pastikan database berjalan. (${error.message})`);
+      throw new Error(`Tidak dapat menyiapkan PostgreSQL. Periksa DATABASE_URL. (${error.message})`);
     }
-    const state = await this.pool.query("SELECT content, auth, updated_at FROM portfolio_state WHERE id = 1");
-    if (state.rowCount === 0) await this.initialize();
-    else this.data = await this.read(state.rows[0]);
     return this;
   }
 
-  async read(state) {
-    const [messages, visits, audit] = await Promise.all([
-      this.pool.query("SELECT id, name, email, message, is_read, created_at FROM portfolio_messages ORDER BY created_at DESC"),
-      this.pool.query("SELECT to_char(day, 'YYYY-MM-DD') AS day, visits FROM portfolio_visits"),
-      this.pool.query("SELECT at, type, details FROM portfolio_audit_log ORDER BY id DESC LIMIT 200")
-    ]);
+  // Semua penulisan memakai satu kunci advisory sehingga berjalan bergantian, antar-instance sekalipun.
+  async transaction(work) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('portfolio_store'))");
+      const result = await work(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async read(client) {
+    const state = await client.query("SELECT content, auth, updated_at FROM portfolio_state WHERE id = 1");
+    const messages = await client.query("SELECT id, name, email, message, is_read, created_at FROM portfolio_messages ORDER BY created_at DESC");
+    const visits = await client.query("SELECT to_char(day, 'YYYY-MM-DD') AS day, visits FROM portfolio_visits");
+    const audit = await client.query("SELECT at, type, details FROM portfolio_audit_log ORDER BY id DESC LIMIT 200");
     return normalize({
-      content: state.content,
-      auth: state.auth,
-      updatedAt: state.updated_at.toISOString(),
+      content: state.rows[0].content,
+      auth: state.rows[0].auth,
+      updatedAt: state.rows[0].updated_at.toISOString(),
       messages: messages.rows.map((row) => ({
         id: row.id, name: row.name, email: row.email, message: row.message,
         createdAt: row.created_at.toISOString(), read: row.is_read
@@ -75,8 +77,17 @@ export class PgStore extends Store {
     });
   }
 
+  async refresh() {
+    const client = await this.pool.connect();
+    try {
+      this.data = await this.read(client);
+    } finally {
+      client.release();
+    }
+  }
+
   // Database masih kosong: pindahkan isi berkas JSON lama bila ada (berkasnya tidak diubah).
-  async initialize() {
+  async initialize(client) {
     let initial = freshData();
     if (this.filePath) {
       try {
@@ -86,59 +97,71 @@ export class PgStore extends Store {
         if (error.code !== "ENOENT") throw error;
       }
     }
-    this.data = { ...initial, messages: [], analytics: { daily: {} }, audit: [] };
-    await this.write(initial);
-    this.data = initial;
+    await this.write(initial, { ...initial, messages: [], analytics: { daily: {} }, audit: [] }, client);
   }
 
-  // Menulis hanya yang berubah dibanding data di memori, dalam satu transaksi.
-  async write(next) {
-    const previous = this.data;
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
+  update(mutator, { touch = true } = {}) {
+    return this.transaction(async (client) => {
+      const previous = await this.read(client);
+      const next = structuredClone(previous);
+      const result = mutator(next);
+      next.messages = next.messages.slice(0, 2000);
+      next.audit = next.audit.slice(0, 200);
+      if (touch) next.updatedAt = new Date().toISOString();
+      await this.write(next, previous, client);
+      return { result, next };
+    }).then(({ result, next }) => {
+      this.data = next;
+      return result;
+    });
+  }
+
+  // Menulis hanya yang berubah dibanding isi database sebelumnya.
+  async write(next, previous, client) {
+    await client.query(
+      `INSERT INTO portfolio_state (id, content, auth, updated_at) VALUES (1, $1, $2, $3)
+       ON CONFLICT (id) DO UPDATE SET content = EXCLUDED.content, auth = EXCLUDED.auth, updated_at = EXCLUDED.updated_at`,
+      [JSON.stringify(next.content), JSON.stringify(next.auth), next.updatedAt]
+    );
+
+    const before = new Map(previous.messages.map((message) => [message.id, message]));
+    for (const message of next.messages) {
+      const old = before.get(message.id);
+      before.delete(message.id);
+      if (old && old.read === message.read) continue;
       await client.query(
-        `INSERT INTO portfolio_state (id, content, auth, updated_at) VALUES (1, $1, $2, $3)
-         ON CONFLICT (id) DO UPDATE SET content = EXCLUDED.content, auth = EXCLUDED.auth, updated_at = EXCLUDED.updated_at`,
-        [JSON.stringify(next.content), JSON.stringify(next.auth), next.updatedAt]
+        `INSERT INTO portfolio_messages (id, name, email, message, is_read, created_at) VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (id) DO UPDATE SET is_read = EXCLUDED.is_read`,
+        [message.id, message.name, message.email, message.message, message.read, message.createdAt]
       );
+    }
+    if (before.size > 0) await client.query("DELETE FROM portfolio_messages WHERE id = ANY($1)", [[...before.keys()]]);
 
-      const before = new Map(previous.messages.map((message) => [message.id, message]));
-      for (const message of next.messages) {
-        const old = before.get(message.id);
-        before.delete(message.id);
-        if (old && old.read === message.read) continue;
-        await client.query(
-          `INSERT INTO portfolio_messages (id, name, email, message, is_read, created_at) VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT (id) DO UPDATE SET is_read = EXCLUDED.is_read`,
-          [message.id, message.name, message.email, message.message, message.read, message.createdAt]
-        );
-      }
-      if (before.size > 0) await client.query("DELETE FROM portfolio_messages WHERE id = ANY($1)", [[...before.keys()]]);
+    for (const [day, visits] of Object.entries(next.analytics.daily)) {
+      if (previous.analytics.daily[day] === visits) continue;
+      await client.query(
+        "INSERT INTO portfolio_visits (day, visits) VALUES ($1, $2) ON CONFLICT (day) DO UPDATE SET visits = EXCLUDED.visits",
+        [day, visits]
+      );
+    }
 
-      for (const [day, visits] of Object.entries(next.analytics.daily)) {
-        if (previous.analytics.daily[day] === visits) continue;
-        await client.query(
-          "INSERT INTO portfolio_visits (day, visits) VALUES ($1, $2) ON CONFLICT (day) DO UPDATE SET visits = EXCLUDED.visits",
-          [day, visits]
-        );
-      }
-
-      const known = new Set(previous.audit.map(auditKey));
-      for (const { at, type, ...details } of next.audit.filter((entry) => !known.has(auditKey(entry))).reverse()) {
-        await client.query("INSERT INTO portfolio_audit_log (at, type, details) VALUES ($1, $2, $3)", [at, type, JSON.stringify(details)]);
-      }
-      await client.query("COMMIT");
-    } catch (error) {
-      await client.query("ROLLBACK").catch(() => {});
-      throw error;
-    } finally {
-      client.release();
+    const known = new Set(previous.audit.map(auditKey));
+    for (const { at, type, ...details } of next.audit.filter((entry) => !known.has(auditKey(entry))).reverse()) {
+      await client.query("INSERT INTO portfolio_audit_log (at, type, details) VALUES ($1, $2, $3)", [at, type, JSON.stringify(details)]);
     }
   }
 
+  // Langsung ditulis: proses serverless bisa dibekukan kapan saja, jadi tidak ditunda di memori.
+  async recordVisit(day) {
+    await this.pool.query(
+      "INSERT INTO portfolio_visits (day, visits) VALUES ($1, 1) ON CONFLICT (day) DO UPDATE SET visits = portfolio_visits.visits + 1",
+      [day]
+    );
+  }
+
+  async flush() {}
+
   async close() {
-    await this.flush();
     await this.pool.end();
   }
 }

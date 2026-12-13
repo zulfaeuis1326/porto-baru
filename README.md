@@ -43,6 +43,19 @@ docker run -d --name portfolio-db --restart unless-stopped -e POSTGRES_USER=port
 
 Test PostgreSQL: isi `TEST_DATABASE_URL` dengan database khusus uji (tabel `portfolio_*` di dalamnya dihapus) lalu jalankan `npm test`.
 
+## Deploy ke Vercel + Supabase
+
+Frontend dibangun menjadi berkas statis, API dijalankan sebagai fungsi serverless (`api/index.js`, pengaturan di `vercel.json`). Di **Vercel → Project → Settings → Environment Variables** isi:
+
+| Variabel | Isi |
+|---|---|
+| `DATABASE_URL` | Connection string Supabase mode **Transaction pooler** (port 6543) |
+| `DATABASE_CA_CERT` | Isi sertifikat CA dari Supabase (Database Settings → SSL Configuration) |
+| `ADMIN_USERNAME` | Username admin |
+| `ADMIN_PASSWORD` | Password unik minimal 12 karakter |
+
+Setelah menambah variabel, lakukan **Redeploy**. Tabel dibuat otomatis dengan Row Level Security aktif.
+
 ## Keamanan backend
 
 - Password yang diganti dari dashboard disimpan sebagai hash scrypt di berkas data dan menggantikan `ADMIN_PASSWORD`. Untuk kembali memakai password dari `.env`, hapus objek `auth` di `admin-data.json` saat server mati.
