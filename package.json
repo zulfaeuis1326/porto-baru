@@ -1,0 +1,29 @@
+{
+  "name": "najib-it-portfolio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "build": "vite build",
+    "start": "node server.js --production",
+    "preview": "vite preview",
+    "test": "node --test \"tests/*.test.js\"",
+    "video:studio": "remotion studio remotion/index.jsx",
+    "video:render": "remotion render remotion/index.jsx PortfolioIntro out/portfolio-intro.mp4"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "lenis": "^1.3.30",
+    "pg": "^8.23.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "vite": "^6.0.5"
+  },
+  "devDependencies": {
+    "@remotion/cli": "4.0.549",
+    "remotion": "4.0.549"
+  }
+}
