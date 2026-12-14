@@ -37,9 +37,11 @@ export async function createApp(overrides = {}) {
   if (config.trustProxy) app.set("trust proxy", config.trustProxy);
   app.use(securityHeaders(config));
   app.use("/api", apiRequestGuard({ trustProxy: config.trustProxy, jsonExempt: ["/analytics/pageview"] }));
+  // Berkas backup berisi artikel, jadi boleh lebih besar (batas Vercel 4,5 MB).
+  app.use("/api/admin/import", express.json({ limit: "4mb" }));
   app.use("/api", express.json({ limit: "200kb" }));
   // Ambil data terbaru sebelum rute yang membacanya (tidak berpengaruh untuk penyimpanan berkas).
-  app.use(["/api/content", "/api/auth", "/api/admin"], async (_req, _res, next) => { await store.refresh(); next(); });
+  app.use(["/api/content", "/api/posts", "/api/downloads", "/api/auth", "/api/admin"], async (_req, _res, next) => { await store.refresh(); next(); });
   app.use("/api", publicRoutes(context));
   app.use("/api/auth", noStore, authRoutes(context));
   app.use("/api/admin", noStore, adminRoutes(context));

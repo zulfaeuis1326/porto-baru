@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { MIN_PASSWORD_LENGTH } from "../config.js";
 import { hashPassword } from "../security.js";
+import { LIBRARY_TYPES, MAX_ENTRIES, cleanEntry, counterKey, restoreLibrary, saveEntry } from "../library.js";
 import { cleanContent, cleanText, isRecord, isValidId } from "../validation.js";
 import { credentialsOf, passwordMatches } from "./auth.js";
 
@@ -29,8 +30,14 @@ export function adminRoutes(context) {
     });
   };
 
-  router.get("/overview", (_req, res) => {
-    const { content, messages, updatedAt } = store.snapshot;
+  router.get("/overview", async (_req, res) => {
+    const { content, messages, updatedAt, library } = store.snapshot;
+    const counts = await store.counts();
+    const summarize = (type) => ({
+      total: library[type].length,
+      published: library[type].filter((item) => item.status === "published").length,
+      hits: library[type].reduce((sum, item) => sum + (counts[counterKey(type, item.id)] || 0), 0)
+    });
     const week = lastDays(7);
     res.json({
       unreadMessages: messages.filter((message) => !message.read).length,
@@ -41,6 +48,7 @@ export function adminRoutes(context) {
       visitsToday: week[week.length - 1].visits,
       visitsWeek: week.reduce((sum, day) => sum + day.visits, 0),
       week,
+      library: { downloads: summarize("downloads"), posts: summarize("posts") },
       contentCounts: {
         projects: content.projects.length,
         services: content.services.length,
@@ -49,6 +57,51 @@ export function adminRoutes(context) {
       },
       updatedAt
     });
+  });
+
+  const libraryType = (req, res, next) => (LIBRARY_TYPES.includes(req.params.type)
+    ? next()
+    : res.status(404).json({ error: "Endpoint API tidak ditemukan." }));
+
+  router.get("/library/:type", libraryType, async (req, res) => {
+    const counts = await store.counts();
+    const items = store.snapshot.library[req.params.type];
+    res.json({ items: items.map((item) => ({ ...item, count: counts[counterKey(req.params.type, item.id)] || 0 })) });
+  });
+
+  const writeEntry = async (req, res, id) => {
+    const { type } = req.params;
+    const { entry, error } = cleanEntry(type, req.body);
+    if (error) return res.status(400).json({ error });
+    const result = await store.update((data) => {
+      const list = data.library[type];
+      if (!id && list.length >= MAX_ENTRIES) return "full";
+      const saved = saveEntry(list, entry, { id, slug: cleanText(req.body.slug, 80) });
+      if (saved) data.audit.unshift({ at: new Date().toISOString(), type: id ? "entry_updated" : "entry_created", ip: req.ip });
+      return saved;
+    }, { touch: false });
+    if (result === "full") return res.status(400).json({ error: `Maksimal ${MAX_ENTRIES} entri. Hapus yang tidak dipakai.` });
+    if (!result) return res.status(404).json({ error: "Konten tidak ditemukan." });
+    return res.status(id ? 200 : 201).json({ item: result });
+  };
+
+  router.post("/library/:type", libraryType, (req, res) => writeEntry(req, res, null));
+  router.put("/library/:type/:id", libraryType, (req, res) => (isValidId(req.params.id)
+    ? writeEntry(req, res, req.params.id)
+    : res.status(400).json({ error: "Permintaan tidak valid." })));
+
+  router.delete("/library/:type/:id", libraryType, async (req, res) => {
+    if (!isValidId(req.params.id)) return res.status(400).json({ error: "Permintaan tidak valid." });
+    const found = await store.update((data) => {
+      const list = data.library[req.params.type];
+      const index = list.findIndex((item) => item.id === req.params.id);
+      if (index === -1) return false;
+      list.splice(index, 1);
+      data.audit.unshift({ at: new Date().toISOString(), type: "entry_deleted", ip: req.ip });
+      return true;
+    }, { touch: false });
+    if (!found) return res.status(404).json({ error: "Konten tidak ditemukan." });
+    return res.json({ deleted: true });
   });
 
   router.put("/content", async (req, res) => {
@@ -124,18 +177,20 @@ export function adminRoutes(context) {
 
   router.get("/export", async (req, res) => {
     await store.flush();
-    const { content, messages, analytics } = store.snapshot;
+    const { content, messages, analytics, library } = store.snapshot;
     await store.audit("backup_exported", { ip: req.ip });
     res.set("Content-Disposition", `attachment; filename="portfolio-backup-${dayKey()}.json"`);
-    res.json({ format: "najib-portfolio-backup", version: 2, exportedAt: new Date().toISOString(), content, messages, analytics });
+    res.json({ format: "najib-portfolio-backup", version: 2, exportedAt: new Date().toISOString(), content, messages, analytics, library });
   });
 
   router.post("/import", async (req, res) => {
     const source = isRecord(req.body?.content) ? req.body.content : null;
     const content = cleanContent(source);
     if (!content) return res.status(400).json({ error: "Berkas backup tidak berisi konten portofolio yang valid." });
+    const library = isRecord(req.body.library) ? restoreLibrary(req.body.library) : null;
     await store.update((data) => {
       data.content = content;
+      if (library) data.library = library;
       data.audit.unshift({ at: new Date().toISOString(), type: "content_imported", ip: req.ip });
     });
     return res.json({ content, updatedAt: store.snapshot.updatedAt });

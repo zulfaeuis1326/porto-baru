@@ -15,6 +15,7 @@ let server;
 let baseUrl;
 let directory;
 let store;
+let sessions;
 
 async function call(pathname, { method = "GET", body, cookie, headers = {} } = {}) {
   const response = await fetch(`${baseUrl}${pathname}`, {
@@ -43,7 +44,7 @@ before(async () => {
   if (DATABASE_URL) {
     const client = new pg.Client({ connectionString: DATABASE_URL });
     await client.connect();
-    await client.query("DROP TABLE IF EXISTS portfolio_state, portfolio_messages, portfolio_visits, portfolio_audit_log, portfolio_sessions, portfolio_rate_limits");
+    await client.query("DROP TABLE IF EXISTS portfolio_state, portfolio_messages, portfolio_visits, portfolio_audit_log, portfolio_sessions, portfolio_rate_limits, portfolio_counters");
     await client.end();
   }
   const created = await createApp({
@@ -55,6 +56,7 @@ before(async () => {
     analyticsFlushMs: 50
   });
   store = created.store;
+  sessions = created.sessions;
   server = created.app.listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -191,6 +193,67 @@ describe("Autentikasi dan admin", () => {
     for (let attempt = 0; attempt < 6; attempt += 1) last = await login("tebakan-yang-salah");
     assert.equal(last.status, 429);
     assert.ok(Number(last.headers.get("retry-after")) > 0);
+  });
+});
+
+describe("Unduhan dan artikel", () => {
+  let cookie;
+  before(async () => {
+    // Test sebelumnya memakai password baru dan memicu batas percobaan, jadi buat sesi langsung.
+    const { token } = await sessions.create({});
+    cookie = `admin_session=${token}`;
+  });
+
+  const item = { title: "Skrip Backup MikroTik", kind: "source", summary: "Skrip gratis", url: "https://github.com/contoh/repo", status: "draft", tags: ["mikrotik"] };
+
+  test("endpoint pengelolaan butuh sesi", async () => {
+    assert.equal((await call("/api/admin/library/downloads")).status, 401);
+    assert.equal((await call("/api/admin/library/downloads", { method: "POST", body: item })).status, 401);
+  });
+
+  test("draf tidak tampil ke publik, setelah terbit tampil tanpa link asli", async () => {
+    const created = await call("/api/admin/library/downloads", { method: "POST", cookie, body: item });
+    assert.equal(created.status, 201);
+    const { id, slug } = created.data.item;
+    assert.equal((await call("/api/downloads")).data.length, 0);
+    assert.equal((await call(`/api/downloads/${slug}`)).status, 404);
+    assert.equal((await fetch(`${baseUrl}/api/downloads/${slug}/get`, { redirect: "manual" })).status, 404);
+
+    const updated = await call(`/api/admin/library/downloads/${id}`, { method: "PUT", cookie, body: { ...item, title: "Judul Baru", status: "published" } });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.item.slug, slug);
+    const list = await call("/api/downloads");
+    assert.equal(list.data.length, 1);
+    assert.equal(list.data[0].url, undefined);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const redirect = await fetch(`${baseUrl}/api/downloads/${slug}/get`, { redirect: "manual" });
+      assert.equal(redirect.status, 302);
+      assert.equal(redirect.headers.get("location"), item.url);
+    }
+    assert.equal((await call(`/api/downloads/${slug}`)).data.count, 1);
+  });
+
+  test("link selain https dan terbit tanpa isi ditolak", async () => {
+    const bad = await call("/api/admin/library/downloads", { method: "POST", cookie, body: { ...item, url: "javascript:alert(1)" } });
+    assert.equal(bad.status, 400);
+    const empty = await call("/api/admin/library/posts", { method: "POST", cookie, body: { title: "Kosong", status: "published" } });
+    assert.equal(empty.status, 400);
+  });
+
+  test("slug unik, lalu backup bisa dipulihkan setelah entri dihapus", async () => {
+    const post = { title: "Belajar VLAN", body: "## Dasar", status: "published" };
+    const first = await call("/api/admin/library/posts", { method: "POST", cookie, body: post });
+    const second = await call("/api/admin/library/posts", { method: "POST", cookie, body: post });
+    assert.equal(first.data.item.slug, "belajar-vlan");
+    assert.equal(second.data.item.slug, "belajar-vlan-2");
+
+    const backup = await call("/api/admin/export", { cookie });
+    assert.equal((await call(`/api/admin/library/posts/${first.data.item.id}`, { method: "DELETE", cookie })).status, 200);
+    assert.equal((await call("/api/posts")).data.length, 1);
+    assert.equal((await call("/api/admin/import", { method: "POST", cookie, body: backup.data })).status, 200);
+    assert.equal((await call("/api/posts")).data.length, 2);
+    assert.equal((await call("/api/posts/belajar-vlan")).data.body, "## Dasar");
   });
 });
 

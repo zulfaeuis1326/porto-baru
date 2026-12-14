@@ -39,6 +39,12 @@ export const SCHEMA = `
     count integer NOT NULL,
     reset_at timestamptz NOT NULL
   );
+  ALTER TABLE portfolio_state ADD COLUMN IF NOT EXISTS library jsonb NOT NULL DEFAULT '{}'::jsonb;
+  CREATE TABLE IF NOT EXISTS portfolio_counters (
+    key text PRIMARY KEY,
+    value integer NOT NULL CHECK (value >= 0)
+  );
+  ALTER TABLE portfolio_counters ENABLE ROW LEVEL SECURITY;
   ALTER TABLE portfolio_state ENABLE ROW LEVEL SECURITY;
   ALTER TABLE portfolio_messages ENABLE ROW LEVEL SECURITY;
   ALTER TABLE portfolio_visits ENABLE ROW LEVEL SECURITY;

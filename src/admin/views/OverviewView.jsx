@@ -47,6 +47,8 @@ function OverviewView({ api, content, onNavigate }) {
         <article className="stat"><p className="stat-label">Pesan belum dibaca</p><p className="stat-value">{formatNumber(data.unreadMessages)}</p><p className="stat-note">dari {formatNumber(data.totalMessages)} pesan</p></article>
         <article className="stat"><p className="stat-label">Kunjungan hari ini</p><p className="stat-value">{formatNumber(data.visitsToday)}</p></article>
         <article className="stat"><p className="stat-label">Kunjungan 7 hari</p><p className="stat-value">{formatNumber(data.visitsWeek)}</p></article>
+        <article className="stat"><p className="stat-label">Unduhan terbit</p><p className="stat-value">{formatNumber(data.library.downloads.published)}</p><p className="stat-note">{formatNumber(data.library.downloads.hits)} kali diunduh</p></article>
+        <article className="stat"><p className="stat-label">Artikel terbit</p><p className="stat-value">{formatNumber(data.library.posts.published)}</p><p className="stat-note">{formatNumber(data.library.posts.hits)} kali dibaca</p></article>
         <article className="stat"><p className="stat-label">Item konten</p><p className="stat-value">{formatNumber(contentTotal)}</p><p className="stat-note">proyek, layanan, pengalaman, testimoni</p></article>
       </section>
 

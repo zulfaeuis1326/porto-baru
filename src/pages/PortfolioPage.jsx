@@ -3,6 +3,8 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { requestApi } from "../api";
 import MyceliumBackground from "../components/MyceliumBackground";
+import { recordVisit } from "../visit";
+import { EntryCard, SECTIONS } from "./LibraryPage";
 import { CONTENT_UPDATE_STORAGE_KEY, DEFAULT_CONTENT } from "../data/content";
 import { isPlaceholderEmail } from "../data/profile";
 import "../styles/portfolio.css";
@@ -78,6 +80,7 @@ function PortfolioPage() {
   const [content, setContent] = useState(DEFAULT_CONTENT);
   const [contactStatus, setContactStatus] = useState({ type: "", text: "" });
   const [sending, setSending] = useState(false);
+  const [latest, setLatest] = useState({ unduhan: [], artikel: [] });
   const lenisRef = useRef(null);
   const navListRef = useRef(null);
   const approachRef = useRef(null);
@@ -106,17 +109,19 @@ function PortfolioPage() {
     document.title = `${settings.siteName} — IT & Network Solutions`;
   }, [settings.siteName]);
 
+  useEffect(() => { recordVisit(); }, []);
+
   useEffect(() => {
-    const visitKey = `najibPortfolioVisit:${new Date().toLocaleDateString("en-CA")}`;
-    try {
-      if (sessionStorage.getItem(visitKey)) return;
-      sessionStorage.setItem(visitKey, "1");
-      if (!navigator.sendBeacon("/api/analytics/pageview")) {
-        throw new Error("Kunjungan tidak dapat dicatat oleh browser.");
-      }
-    } catch (error) {
-      console.error("Penyimpanan sesi browser tidak tersedia; kunjungan tidak dicatat.", error);
-    }
+    requestApi("/api/downloads").then((items) => setLatest((current) => ({ ...current, unduhan: items.slice(0, 3) }))).catch(() => {});
+    requestApi("/api/posts").then((items) => setLatest((current) => ({ ...current, artikel: items.slice(0, 3) }))).catch(() => {});
+  }, []);
+
+  // Datang dari halaman lain dengan /#bagian: gulir setelah halaman tersusun.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id) return undefined;
+    const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), 250);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -164,7 +169,7 @@ function PortfolioPage() {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, [content]);
+  }, [content, latest]);
 
   // Indikator menu yang meluncur ke tautan aktif.
   const moveIndicator = useCallback(() => {
@@ -231,6 +236,8 @@ function PortfolioPage() {
 
   const visibleNavigation = navigation.filter(([id]) => (id !== "services" || settings.showServices)
     && (id !== "projects" || settings.showProjects));
+  const libraryLinks = [["unduhan", "Unduhan", settings.showDownloads !== false], ["artikel", "Artikel", settings.showArticles !== false]]
+    .filter(([, , shown]) => shown);
   const primaryTarget = settings.showProjects ? "projects" : "contact";
   const titleCharacters = Array.from(profile.heroTitle);
 
@@ -268,6 +275,7 @@ function PortfolioPage() {
                 </a>
               </li>
             ))}
+            {libraryLinks.map(([path, label]) => <li key={path}><a href={`/${path}`}>{label}</a></li>)}
             <li className="nav-admin"><a href="/admin">Admin</a></li>
           </ul>
         </nav>
@@ -366,6 +374,20 @@ function PortfolioPage() {
           </section>
         )}
 
+        {libraryLinks.filter(([path]) => latest[path].length > 0).map(([path]) => (
+          <section className="section latest-section" id={path} key={path}>
+            <div className="container">
+              <div className="section-heading">
+                <div><h2>{SECTIONS[path].title} terbaru</h2><p>{SECTIONS[path].description}</p></div>
+                <a href={`/${path}`}>Lihat semua</a>
+              </div>
+              <div className="entry-grid">
+                {latest[path].map((item) => <EntryCard path={path} item={item} key={item.id} />)}
+              </div>
+            </div>
+          </section>
+        ))}
+
         {settings.showExperience && content.experiences.length > 0 && (
           <section className="section experience-section" id="experience">
             <div className="container">
@@ -445,6 +467,7 @@ function PortfolioPage() {
             {visibleNavigation.filter(([id]) => id !== "top").map(([id, label]) => (
               <a href={`#${id}`} key={id} onClick={(event) => scrollToSection(event, id)}>{label}</a>
             ))}
+            {libraryLinks.map(([path, label]) => <a href={`/${path}`} key={path}>{label}</a>)}
           </div>
           <div>
             <h3>Kontak</h3>

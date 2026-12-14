@@ -60,13 +60,14 @@ export class PgStore extends Store {
   }
 
   async read(client) {
-    const state = await client.query("SELECT content, auth, updated_at FROM portfolio_state WHERE id = 1");
+    const state = await client.query("SELECT content, auth, library, updated_at FROM portfolio_state WHERE id = 1");
     const messages = await client.query("SELECT id, name, email, message, is_read, created_at FROM portfolio_messages ORDER BY created_at DESC");
     const visits = await client.query("SELECT to_char(day, 'YYYY-MM-DD') AS day, visits FROM portfolio_visits");
     const audit = await client.query("SELECT at, type, details FROM portfolio_audit_log ORDER BY id DESC LIMIT 200");
     return normalize({
       content: state.rows[0].content,
       auth: state.rows[0].auth,
+      library: state.rows[0].library,
       updatedAt: state.rows[0].updated_at.toISOString(),
       messages: messages.rows.map((row) => ({
         id: row.id, name: row.name, email: row.email, message: row.message,
@@ -119,9 +120,9 @@ export class PgStore extends Store {
   // Menulis hanya yang berubah dibanding isi database sebelumnya.
   async write(next, previous, client) {
     await client.query(
-      `INSERT INTO portfolio_state (id, content, auth, updated_at) VALUES (1, $1, $2, $3)
-       ON CONFLICT (id) DO UPDATE SET content = EXCLUDED.content, auth = EXCLUDED.auth, updated_at = EXCLUDED.updated_at`,
-      [JSON.stringify(next.content), JSON.stringify(next.auth), next.updatedAt]
+      `INSERT INTO portfolio_state (id, content, auth, updated_at, library) VALUES (1, $1, $2, $3, $4)
+       ON CONFLICT (id) DO UPDATE SET content = EXCLUDED.content, auth = EXCLUDED.auth, updated_at = EXCLUDED.updated_at, library = EXCLUDED.library`,
+      [JSON.stringify(next.content), JSON.stringify(next.auth), next.updatedAt, JSON.stringify(next.library)]
     );
 
     const before = new Map(previous.messages.map((message) => [message.id, message]));
@@ -156,6 +157,18 @@ export class PgStore extends Store {
     await this.pool.query(
       "INSERT INTO portfolio_visits (day, visits) VALUES ($1, 1) ON CONFLICT (day) DO UPDATE SET visits = portfolio_visits.visits + 1",
       [day]
+    );
+  }
+
+  async counts() {
+    const { rows } = await this.pool.query("SELECT key, value FROM portfolio_counters");
+    return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  }
+
+  async increment(key) {
+    await this.pool.query(
+      "INSERT INTO portfolio_counters (key, value) VALUES ($1, 1) ON CONFLICT (key) DO UPDATE SET value = portfolio_counters.value + 1",
+      [key]
     );
   }
 

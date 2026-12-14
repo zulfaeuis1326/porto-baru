@@ -116,7 +116,7 @@ function SecurityView({ api, notify, onContentRestored, onSignedOut }) {
       return;
     }
     if (!window.confirm("Konten website saat ini akan diganti dengan isi backup. Pesan dan statistik tidak diubah. Lanjutkan?")) return;
-    const result = await run(() => api("/api/admin/import", { method: "POST", body: JSON.stringify({ content: backup.content }) }), "Konten dipulihkan dari backup.");
+    const result = await run(() => api("/api/admin/import", { method: "POST", body: JSON.stringify({ content: backup.content, library: backup.library }) }), "Konten dipulihkan dari backup.");
     if (result) onContentRestored(result.content);
   };
 

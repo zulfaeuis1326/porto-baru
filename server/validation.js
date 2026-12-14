@@ -16,8 +16,8 @@ export function isValidId(value) {
   return typeof value === "string" && ID_PATTERN.test(value);
 }
 
-function cleanUrl(value) {
-  const text = cleanText(value, 200);
+export function cleanUrl(value, maxLength = 200) {
+  const text = cleanText(value, maxLength);
   if (!text) return "";
   try {
     const url = new URL(text);
@@ -59,7 +59,10 @@ export function cleanContent(value) {
     showProjects: value.settings.showProjects === true,
     showServices: value.settings.showServices === true,
     showExperience: value.settings.showExperience === true,
-    showTestimonials: value.settings.showTestimonials === true
+    showTestimonials: value.settings.showTestimonials === true,
+    // Menu baru: data lama belum punya pengaturan ini, jadi bawaannya tampil.
+    showDownloads: value.settings.showDownloads !== false,
+    showArticles: value.settings.showArticles !== false
   };
   if (!settings.siteName || !projects || projects.some((project) => !PROJECT_ARTS.includes(project.art))
     || !services || !experiences || !testimonials) return null;

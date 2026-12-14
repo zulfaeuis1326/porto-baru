@@ -1,13 +1,16 @@
 import { Router } from "express";
 import { cleanContactMessage, isRecord } from "../validation.js";
 import { randomBytes } from "node:crypto";
+import { counterKey, publicEntry, publishedList } from "../library.js";
 
 export function publicRoutes({ store, dayKey, createLimiter }) {
   const router = Router();
   const contactLimiter = createLimiter("contact", { windowMs: 15 * 60 * 1000, max: 5 });
   const pageviewLimiter = createLimiter("pageview", { windowMs: 15 * 60 * 1000, max: 30 });
+  // Satu pengunjung hanya menambah hitungan sekali per entri dalam satu jendela waktu.
+  const countLimiter = createLimiter("count", { windowMs: 30 * 60 * 1000, max: 1 });
   const sweep = setInterval(async () => {
-    try { await contactLimiter.sweep(); await pageviewLimiter.sweep(); } catch (error) { console.error(error.message); }
+    try { await contactLimiter.sweep(); await pageviewLimiter.sweep(); await countLimiter.sweep(); } catch (error) { console.error(error.message); }
   }, 10 * 60 * 1000);
   sweep.unref();
 
@@ -18,6 +21,35 @@ export function publicRoutes({ store, dayKey, createLimiter }) {
   router.get("/content", (_req, res) => {
     // no-cache + ETag bawaan Express: browser memvalidasi ulang dan menerima 304 bila konten tidak berubah.
     res.set("Cache-Control", "no-cache").json(store.snapshot.content);
+  });
+
+  const countOnce = async (req, key) => {
+    const visitor = `${req.ip}|${key}`;
+    if (await countLimiter.isLimited(visitor)) return;
+    await countLimiter.hit(visitor);
+    await store.increment(key);
+  };
+  const findPublished = (type, slug) => store.snapshot.library[type]
+    .find((item) => item.status === "published" && item.slug === slug);
+
+  for (const type of ["downloads", "posts"]) {
+    router.get(`/${type}`, async (_req, res) => {
+      res.set("Cache-Control", "no-cache").json(publishedList(store.snapshot.library, type, await store.counts()));
+    });
+    router.get(`/${type}/:slug`, async (req, res) => {
+      const item = findPublished(type, req.params.slug);
+      if (!item) return res.status(404).json({ error: "Konten tidak ditemukan atau belum diterbitkan." });
+      if (type === "posts") await countOnce(req, counterKey(type, item.id));
+      return res.set("Cache-Control", "no-cache").json(publicEntry(type, item, await store.counts()));
+    });
+  }
+
+  // Tujuan link hanya berasal dari isian admin dan sudah divalidasi https.
+  router.get("/downloads/:slug/get", async (req, res) => {
+    const item = findPublished("downloads", req.params.slug);
+    if (!item) return res.status(404).json({ error: "Unduhan tidak ditemukan." });
+    await countOnce(req, counterKey("downloads", item.id));
+    return res.set("Cache-Control", "no-store").redirect(302, item.url);
   });
 
   router.post("/contact", async (req, res) => {

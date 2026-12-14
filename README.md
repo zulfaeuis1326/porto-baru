@@ -56,6 +56,10 @@ Frontend dibangun menjadi berkas statis, API dijalankan sebagai fungsi serverles
 
 Setelah menambah variabel, lakukan **Redeploy**. Tabel dibuat otomatis dengan Row Level Security aktif.
 
+## Unduhan dan artikel
+
+Kelola di panel admin (menu **Unduhan** dan **Artikel**). Entri berstatus draf tidak tampil di website. File tidak di-upload ke server: simpan di GitHub Releases, Google Drive, atau layanan lain, lalu tempel link `https://`-nya. Format tulisan: `## judul`, `**tebal**`, `- daftar`, `[teks](https://...)`, `![keterangan](https://...)`, dan blok kode dengan tiga backtick.
+
 ## Keamanan backend
 
 - Password yang diganti dari dashboard disimpan sebagai hash scrypt di berkas data dan menggantikan `ADMIN_PASSWORD`. Untuk kembali memakai password dari `.env`, hapus objek `auth` di `admin-data.json` saat server mati.

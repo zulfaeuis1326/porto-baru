@@ -22,6 +22,8 @@ export const DEFAULT_CONTENT = Object.freeze({
     showProjects: true,
     showServices: true,
     showExperience: true,
-    showTestimonials: true
+    showTestimonials: true,
+    showDownloads: true,
+    showArticles: true
   }
 });

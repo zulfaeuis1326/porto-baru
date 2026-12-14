@@ -3,6 +3,7 @@ import { requestApi } from "../api";
 import CollectionManager from "../components/CollectionManager";
 import { CONTENT_UPDATE_STORAGE_KEY } from "../data/content";
 import AnalyticsView from "./views/AnalyticsView";
+import LibraryView, { LIBRARY_VIEWS } from "./views/LibraryView";
 import MessagesView from "./views/MessagesView";
 import OverviewView from "./views/OverviewView";
 import ProfileView from "./views/ProfileView";
@@ -12,6 +13,7 @@ import SettingsView from "./views/SettingsView";
 const NAV_GROUPS = [
   { label: null, items: [["ringkasan", "Ringkasan"]] },
   { label: "Konten", items: [["profil", "Profil"], ["proyek", "Proyek"], ["layanan", "Layanan"], ["pengalaman", "Pengalaman"], ["testimoni", "Testimoni"]] },
+  { label: "Publikasi", items: [["unduhan", "Unduhan"], ["artikel", "Artikel"]] },
   { label: "Interaksi", items: [["pesan", "Pesan"], ["statistik", "Statistik"]] },
   { label: "Sistem", items: [["pengaturan", "Pengaturan"], ["keamanan", "Keamanan"]] }
 ];
@@ -186,6 +188,7 @@ function AdminDashboard({ username, onSignedOut, onSiteNameChange }) {
         />
       );
     }
+    if (LIBRARY_VIEWS[view]) return <LibraryView key={view} view={view} api={api} notify={notify} setDirty={setDirty} />;
     if (view === "pesan") return <MessagesView api={api} notify={notify} onUnreadChange={setUnread} />;
     if (view === "statistik") return <AnalyticsView api={api} />;
     if (view === "pengaturan") return <SettingsView key="pengaturan" content={content} saveContent={saveContent} setDirty={setDirty} />;

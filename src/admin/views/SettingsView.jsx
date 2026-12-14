@@ -47,6 +47,16 @@ function SettingsView({ content, saveContent, setDirty }) {
         })}
       </fieldset>
 
+      <fieldset className="toggle-list">
+        <legend className="card-title spaced">Menu di website</legend>
+        {[["showDownloads", "Unduhan"], ["showArticles", "Artikel"]].map(([key, label]) => (
+          <label className="toggle" key={key}>
+            <span><span className="toggle-title">{label}</span></span>
+            <input type="checkbox" role="switch" checked={draft[key] !== false} onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.checked }))} />
+          </label>
+        ))}
+      </fieldset>
+
       <div className="form-actions">
         <button className="btn btn-secondary" type="button" onClick={() => setDraft(content.settings)} disabled={!dirty || saving}>Batalkan perubahan</button>
         <button className="btn btn-primary" type="submit" disabled={!dirty || saving}>{saving ? "Menyimpan..." : "Simpan pengaturan"}</button>

@@ -14,6 +14,8 @@ export function freshData() {
     analytics: { daily: {} },
     auth: {},
     audit: [],
+    library: { downloads: [], posts: [] },
+    counters: {},
     updatedAt: new Date().toISOString()
   };
 }
@@ -31,6 +33,11 @@ export function normalize(saved) {
     analytics: { daily: saved.analytics.daily },
     auth: isRecord(saved.auth) ? saved.auth : {},
     audit: Array.isArray(saved.audit) ? saved.audit.slice(0, MAX_AUDIT_ENTRIES) : [],
+    library: {
+      downloads: Array.isArray(saved.library?.downloads) ? saved.library.downloads : [],
+      posts: Array.isArray(saved.library?.posts) ? saved.library.posts : []
+    },
+    counters: isRecord(saved.counters) ? saved.counters : {},
     updatedAt: typeof saved.updatedAt === "string" ? saved.updatedAt : new Date().toISOString()
   };
 }
@@ -130,6 +137,15 @@ export class Store {
 
   async close() {
     await this.flush();
+  }
+
+  // Hitungan unduhan dan baca per entri.
+  async counts() {
+    return this.data.counters;
+  }
+
+  increment(key) {
+    return this.update((data) => { data.counters[key] = (data.counters[key] || 0) + 1; }, { touch: false });
   }
 
   audit(type, details = {}) {
