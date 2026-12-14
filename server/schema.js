@@ -45,6 +45,13 @@ export const SCHEMA = `
     value integer NOT NULL CHECK (value >= 0)
   );
   ALTER TABLE portfolio_counters ENABLE ROW LEVEL SECURITY;
+  CREATE TABLE IF NOT EXISTS portfolio_media (
+    id char(24) PRIMARY KEY,
+    mime varchar(20) NOT NULL,
+    data bytea NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  ALTER TABLE portfolio_media ENABLE ROW LEVEL SECURITY;
   ALTER TABLE portfolio_state ENABLE ROW LEVEL SECURITY;
   ALTER TABLE portfolio_messages ENABLE ROW LEVEL SECURITY;
   ALTER TABLE portfolio_visits ENABLE ROW LEVEL SECURITY;

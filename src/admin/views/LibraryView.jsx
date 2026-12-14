@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import RichText from "../../components/RichText";
+import ImageField from "../ImageField";
+import { IMAGE_ACCEPT, uploadImage } from "../upload";
 import { formatNumber, formatRelative } from "../format";
 
 export const LIBRARY_VIEWS = {
@@ -40,10 +42,12 @@ const FORMATS = [
   ["Blok kode", "```\n", "\n```", "kode di sini"]
 ];
 
-function Editor({ config, initial, saving, onCancel, onSave, setDirty }) {
+function Editor({ api, notify, config, initial, saving, onCancel, onSave, setDirty }) {
   const [draft, setDraft] = useState(initial);
   const [preview, setPreview] = useState(false);
+  const [inserting, setInserting] = useState(false);
   const bodyRef = useRef(null);
+  const fileRef = useRef(null);
   const isDownload = config.type === "downloads";
 
   useEffect(() => {
@@ -65,6 +69,24 @@ function Editor({ config, initial, saving, onCancel, onSave, setDirty }) {
       const from = start + lead.length + before.length;
       area.setSelectionRange(from, from + selected.length);
     });
+  };
+
+  // Unggah gambar lalu sisipkan di posisi kursor, misalnya screenshot aplikasi.
+  const insertImage = async (file) => {
+    if (!file) return;
+    const area = bodyRef.current;
+    const position = area.selectionStart;
+    setInserting(true);
+    try {
+      const url = await uploadImage(api, file);
+      const snippet = `${position > 0 && draft.body[position - 1] !== "\n" ? "\n" : ""}![${file.name.replace(/\.[^.]+$/, "")}](${url})\n`;
+      setDraft((current) => ({ ...current, body: current.body.slice(0, position) + snippet + current.body.slice(position) }));
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      setInserting(false);
+      fileRef.current.value = "";
+    }
   };
 
   const input = (name, label, { maxLength, hint, type = "text", required = false, placeholder } = {}) => (
@@ -107,7 +129,6 @@ function Editor({ config, initial, saving, onCancel, onSave, setDirty }) {
           <textarea name="summary" rows="2" maxLength="240" value={draft.summary} onChange={update} />
           <span className="field-hint">Tampil di kartu daftar.{isDownload ? " Wajib untuk terbit." : ""}</span>
         </label>
-        {input("cover", "Gambar sampul (opsional)", { type: "url", maxLength: 500, placeholder: "https://" })}
         {input("tags", "Tag", { maxLength: 260, hint: "Pisahkan dengan koma, maksimal 8." })}
         {input("slug", "Alamat halaman (opsional)", { maxLength: 80, hint: `/${config.path}/${draft.slug || "dibuat-otomatis-dari-judul"}` })}
         <label className="check">
@@ -116,7 +137,8 @@ function Editor({ config, initial, saving, onCancel, onSave, setDirty }) {
         </label>
       </div>
 
-      {draft.cover.startsWith("https://") && <img className="cover-preview" src={draft.cover} alt="Pratinjau sampul" />}
+      <ImageField api={api} label={isDownload ? "Gambar aplikasi" : "Gambar sampul"} value={draft.cover} onChange={(value) => set("cover", value)}
+        hint={isDownload ? "Logo, ikon, atau screenshot aplikasi. Tampil di kartu dan halaman unduhan." : "Tampil di kartu dan di atas artikel."} />
 
       <div className="field">
         <span className="field-label-row">
@@ -131,6 +153,14 @@ function Editor({ config, initial, saving, onCancel, onSave, setDirty }) {
           {!preview && FORMATS.map((format) => (
             <button className="btn btn-secondary btn-small" type="button" key={format[0]} onClick={() => insert(format)}>{format[0]}</button>
           ))}
+          {!preview && (
+            <>
+              <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(event) => insertImage(event.target.files[0])} />
+              <button className="btn btn-secondary btn-small" type="button" disabled={inserting} onClick={() => fileRef.current.click()}>
+                {inserting ? "Mengunggah..." : "Unggah gambar"}
+              </button>
+            </>
+          )}
         </div>
         {preview ? (
           <div className="editor-preview">{draft.body ? <RichText source={draft.body} /> : <p className="muted">Belum ada tulisan.</p>}</div>
@@ -209,7 +239,7 @@ function LibraryView({ view, api, notify, setDirty }) {
   if (!items) return <p className="muted">Memuat {config.noun}...</p>;
 
   if (editing) {
-    return <Editor config={config} initial={editing} saving={saving} onCancel={() => setEditing(null)} onSave={save} setDirty={setDirty} />;
+    return <Editor api={api} notify={notify} config={config} initial={editing} saving={saving} onCancel={() => setEditing(null)} onSave={save} setDirty={setDirty} />;
   }
 
   const published = items.filter((item) => item.status === "published").length;
@@ -248,6 +278,7 @@ function LibraryView({ view, api, notify, setDirty }) {
         <ul className="item-list">
           {visible.map((item) => (
             <li className="card entry" key={item.id}>
+              <span className="item-thumb">{item.cover ? <img src={item.cover} alt="" /> : <span>{item.title.charAt(0).toUpperCase()}</span>}</span>
               <div className="item-body">
                 <p className="entry-badges">
                   <span className={`badge ${item.status === "published" ? "badge-live" : ""}`}>{item.status === "published" ? "Terbit" : "Draf"}</span>

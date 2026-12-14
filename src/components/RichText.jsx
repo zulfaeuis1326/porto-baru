@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 // Format tulisan sederhana yang dirender sebagai elemen React (tanpa HTML mentah, jadi aman dari XSS).
-const INLINE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|!?\[[^\]\n]*\]\(https:\/\/[^\s)]+\))/g;
+const INLINE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|!?\[[^\]\n]*\]\((?:https:\/\/[^\s)]+|\/api\/media\/[a-f0-9]{24})\))/g;
 
 function inline(text) {
   return text.split(INLINE).map((part, index) => {

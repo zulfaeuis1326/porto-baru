@@ -44,7 +44,7 @@ before(async () => {
   if (DATABASE_URL) {
     const client = new pg.Client({ connectionString: DATABASE_URL });
     await client.connect();
-    await client.query("DROP TABLE IF EXISTS portfolio_state, portfolio_messages, portfolio_visits, portfolio_audit_log, portfolio_sessions, portfolio_rate_limits, portfolio_counters");
+    await client.query("DROP TABLE IF EXISTS portfolio_state, portfolio_messages, portfolio_visits, portfolio_audit_log, portfolio_sessions, portfolio_rate_limits, portfolio_counters, portfolio_media");
     await client.end();
   }
   const created = await createApp({
@@ -232,6 +232,25 @@ describe("Unduhan dan artikel", () => {
       assert.equal(redirect.headers.get("location"), item.url);
     }
     assert.equal((await call(`/api/downloads/${slug}`)).data.count, 1);
+  });
+
+  test("gambar diunggah, dilayani dengan jenis yang benar, dan SVG ditolak", async () => {
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    assert.equal((await call("/api/admin/media", { method: "POST", body: { data: png } })).status, 401);
+    const svg = Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>").toString("base64");
+    assert.equal((await call("/api/admin/media", { method: "POST", cookie, body: { data: svg } })).status, 400);
+
+    const uploaded = await call("/api/admin/media", { method: "POST", cookie, body: { data: png } });
+    assert.equal(uploaded.status, 201);
+    const response = await fetch(`${baseUrl}${uploaded.data.url}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "image/png");
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString("base64"), png);
+
+    const withCover = await call("/api/admin/library/downloads", { method: "POST", cookie, body: { ...item, cover: uploaded.data.url } });
+    assert.equal(withCover.data.item.cover, uploaded.data.url);
+    const badCover = await call("/api/admin/library/downloads", { method: "POST", cookie, body: { ...item, cover: "/api/media/../../etc" } });
+    assert.equal(badCover.status, 400);
   });
 
   test("link selain https dan terbit tanpa isi ditolak", async () => {

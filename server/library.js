@@ -1,6 +1,6 @@
 // Unduhan (aplikasi & source code) dan artikel: validasi, slug, dan bentuk data yang aman untuk publik.
 import { randomBytes } from "node:crypto";
-import { cleanText, cleanUrl, isRecord } from "./validation.js";
+import { cleanImage, cleanText, cleanUrl, isRecord } from "./validation.js";
 
 export const LIBRARY_TYPES = ["downloads", "posts"];
 export const MAX_ENTRIES = 200;
@@ -25,13 +25,13 @@ export function cleanEntry(type, body) {
     category: cleanText(body.category, 40),
     summary: cleanText(body.summary, 240),
     body: cleanText(body.body, 30000),
-    cover: cleanUrl(body.cover, 500),
+    cover: cleanImage(body.cover),
     tags: cleanTags(body.tags),
     status: body.status === "published" ? "published" : "draft",
     featured: body.featured === true
   };
   if (!entry.title) return { error: "Judul wajib diisi." };
-  if (entry.cover === null) return { error: "Gambar sampul harus berupa alamat https://." };
+  if (entry.cover === null) return { error: "Gambar sampul harus diunggah atau berupa alamat https://." };
 
   if (type === "downloads") {
     Object.assign(entry, {

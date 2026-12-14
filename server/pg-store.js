@@ -172,6 +172,24 @@ export class PgStore extends Store {
     );
   }
 
+  async saveMedia({ id, mime, data }) {
+    await this.pool.query("INSERT INTO portfolio_media (id, mime, data) VALUES ($1, $2, $3)", [id, mime, data]);
+  }
+
+  async readMedia(id) {
+    const { rows } = await this.pool.query("SELECT mime, data FROM portfolio_media WHERE id = $1", [id]);
+    return rows[0] || null;
+  }
+
+  async listMedia() {
+    const { rows } = await this.pool.query("SELECT id, created_at FROM portfolio_media");
+    return rows.map((row) => ({ id: row.id, createdAt: row.created_at.toISOString() }));
+  }
+
+  async deleteMedia(ids) {
+    await this.pool.query("DELETE FROM portfolio_media WHERE id = ANY($1)", [ids]);
+  }
+
   async flush() {}
 
   async close() {

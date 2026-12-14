@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_CONTENT } from "../src/data/content.js";
 import { cleanContent, isRecord } from "./validation.js";
@@ -142,6 +142,42 @@ export class Store {
   // Hitungan unduhan dan baca per entri.
   async counts() {
     return this.data.counters;
+  }
+
+  // Gambar disimpan sebagai berkas di folder media di samping berkas data.
+  get mediaDir() {
+    return path.join(path.dirname(this.filePath), "media");
+  }
+
+  async saveMedia({ id, mime, data }) {
+    await mkdir(this.mediaDir, { recursive: true });
+    await writeFile(path.join(this.mediaDir, `${id}.${mime.split("/")[1]}`), data, { mode: 0o600 });
+  }
+
+  async findMediaFile(id) {
+    const names = await readdir(this.mediaDir).catch(() => []);
+    return names.find((name) => name.startsWith(`${id}.`)) || null;
+  }
+
+  async readMedia(id) {
+    const name = await this.findMediaFile(id);
+    if (!name) return null;
+    return { mime: `image/${name.split(".")[1]}`, data: await readFile(path.join(this.mediaDir, name)) };
+  }
+
+  async listMedia() {
+    const names = await readdir(this.mediaDir).catch(() => []);
+    return Promise.all(names.map(async (name) => ({
+      id: name.split(".")[0],
+      createdAt: (await stat(path.join(this.mediaDir, name))).mtime.toISOString()
+    })));
+  }
+
+  async deleteMedia(ids) {
+    for (const id of ids) {
+      const name = await this.findMediaFile(id);
+      if (name) await rm(path.join(this.mediaDir, name), { force: true });
+    }
   }
 
   increment(key) {

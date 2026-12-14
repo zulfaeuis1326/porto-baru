@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import ImageField from "../admin/ImageField";
 
-function ItemForm({ fields, initial, saving, onCancel, onSubmit, submitLabel }) {
+function ItemForm({ api, fields, initial, saving, onCancel, onSubmit, submitLabel }) {
   const [draft, setDraft] = useState(initial);
   const update = (event) => setDraft((current) => ({ ...current, [event.target.name]: event.target.value }));
 
@@ -8,6 +9,14 @@ function ItemForm({ fields, initial, saving, onCancel, onSubmit, submitLabel }) 
     <form className="item-form" onSubmit={(event) => { event.preventDefault(); onSubmit(draft); }}>
       {fields.map((field) => {
         const value = draft[field.name] || "";
+        if (field.image) {
+          return (
+            <div className="span-all" key={field.name}>
+              <ImageField api={api} label={field.label} hint={field.hint} ratio={field.ratio} value={value}
+                onChange={(next) => setDraft((current) => ({ ...current, [field.name]: next }))} />
+            </div>
+          );
+        }
         return (
           <label className="field" key={field.name}>
             <span className="field-label-row">
@@ -36,7 +45,7 @@ function ItemForm({ fields, initial, saving, onCancel, onSubmit, submitLabel }) 
   );
 }
 
-function CollectionManager({ title, description, items, fields, itemTitle, itemMeta, itemBody, onSave, setDirty }) {
+function CollectionManager({ api, title, description, items, fields, itemTitle, itemMeta, itemBody, itemImage, onSave, setDirty }) {
   const [editing, setEditing] = useState(null); // null, "new", atau indeks item
   const [saving, setSaving] = useState(false);
 
@@ -87,7 +96,7 @@ function CollectionManager({ title, description, items, fields, itemTitle, itemM
       {editing === "new" && (
         <div className="card">
           <h2 className="card-title">Tambah {title.toLowerCase()}</h2>
-          <ItemForm fields={fields} initial={emptyDraft} saving={saving} submitLabel="Tambahkan" onCancel={() => setEditing(null)} onSubmit={submit} />
+          <ItemForm api={api} fields={fields} initial={emptyDraft} saving={saving} submitLabel="Tambahkan" onCancel={() => setEditing(null)} onSubmit={submit} />
         </div>
       )}
 
@@ -103,11 +112,13 @@ function CollectionManager({ title, description, items, fields, itemTitle, itemM
               {editing === index ? (
                 <>
                   <h2 className="card-title">Ubah {itemTitle(item)}</h2>
-                  <ItemForm fields={fields} initial={{ ...emptyDraft, ...item }} saving={saving} submitLabel="Simpan" onCancel={() => setEditing(null)} onSubmit={submit} />
+                  <ItemForm api={api} fields={fields} initial={{ ...emptyDraft, ...item }} saving={saving} submitLabel="Simpan" onCancel={() => setEditing(null)} onSubmit={submit} />
                 </>
               ) : (
                 <>
-                  <span className="item-position">{index + 1}</span>
+                  {itemImage ? (
+                    <span className="item-thumb">{itemImage(item) ? <img src={itemImage(item)} alt="" /> : <span>{index + 1}</span>}</span>
+                  ) : <span className="item-position">{index + 1}</span>}
                   <div className="item-body">
                     <h2 className="item-title">{itemTitle(item)}</h2>
                     {itemMeta(item) && <p className="item-meta">{itemMeta(item)}</p>}

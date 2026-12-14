@@ -27,6 +27,13 @@ export function cleanUrl(value, maxLength = 200) {
   }
 }
 
+// Gambar: alamat https atau gambar yang diunggah ke server ini.
+export function cleanImage(value) {
+  const text = cleanText(value, 500);
+  if (!text || /^\/api\/media\/[a-f0-9]{24}$/.test(text)) return text;
+  return cleanUrl(text, 500);
+}
+
 function cleanEntries(entries, fields, requiredFields) {
   if (!Array.isArray(entries) || entries.length > 100) return null;
   const cleaned = entries.map((entry) => {
@@ -50,7 +57,7 @@ export function cleanContent(value) {
   if (!profile.heroTitle || !profile.heroDescription || !EMAIL_PATTERN.test(profile.email)
     || profile.github === null || profile.linkedin === null) return null;
 
-  const projects = cleanEntries(value.projects, [["type", 64], ["title", 100], ["art", 20], ["symbol", 12]], ["type", "title"]);
+  const projects = cleanEntries(value.projects, [["type", 64], ["title", 100], ["art", 20], ["symbol", 12], ["image", 500]], ["type", "title"]);
   const services = cleanEntries(value.services, [["symbol", 12], ["title", 100], ["description", 400]], ["title", "description"]);
   const experiences = cleanEntries(value.experiences, [["role", 100], ["organization", 100], ["period", 60], ["description", 500]], ["role", "organization", "period", "description"]);
   const testimonials = cleanEntries(value.testimonials, [["name", 100], ["role", 100], ["quote", 500]], ["name", "role", "quote"]);
@@ -64,7 +71,8 @@ export function cleanContent(value) {
     showDownloads: value.settings.showDownloads !== false,
     showArticles: value.settings.showArticles !== false
   };
-  if (!settings.siteName || !projects || projects.some((project) => !PROJECT_ARTS.includes(project.art))
+  projects?.forEach((project) => { project.image = cleanImage(project.image); });
+  if (!settings.siteName || !projects || projects.some((project) => !PROJECT_ARTS.includes(project.art) || project.image === null)
     || !services || !experiences || !testimonials) return null;
   return { profile, projects, services, experiences, testimonials, settings };
 }

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { cleanContactMessage, isRecord } from "../validation.js";
 import { randomBytes } from "node:crypto";
 import { counterKey, publicEntry, publishedList } from "../library.js";
+import { isValidId } from "../validation.js";
 
 export function publicRoutes({ store, dayKey, createLimiter }) {
   const router = Router();
@@ -50,6 +51,17 @@ export function publicRoutes({ store, dayKey, createLimiter }) {
     if (!item) return res.status(404).json({ error: "Unduhan tidak ditemukan." });
     await countOnce(req, counterKey("downloads", item.id));
     return res.set("Cache-Control", "no-store").redirect(302, item.url);
+  });
+
+  router.get("/media/:id", async (req, res) => {
+    const media = isValidId(req.params.id) ? await store.readMedia(req.params.id) : null;
+    if (!media) return res.status(404).json({ error: "Gambar tidak ditemukan." });
+    return res.set({
+      "Content-Type": media.mime,
+      // ID gambar tidak pernah dipakai ulang, jadi aman di-cache selamanya.
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "Content-Security-Policy": "default-src 'none'; sandbox"
+    }).send(media.data);
   });
 
   router.post("/contact", async (req, res) => {

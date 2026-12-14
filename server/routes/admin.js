@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { MIN_PASSWORD_LENGTH } from "../config.js";
 import { hashPassword } from "../security.js";
+import { MAX_MEDIA, decodeUpload, pruneMedia } from "../media.js";
 import { LIBRARY_TYPES, MAX_ENTRIES, cleanEntry, counterKey, restoreLibrary, saveEntry } from "../library.js";
 import { cleanContent, cleanText, isRecord, isValidId } from "../validation.js";
 import { credentialsOf, passwordMatches } from "./auth.js";
@@ -57,6 +58,14 @@ export function adminRoutes(context) {
       },
       updatedAt
     });
+  });
+
+  router.post("/media", async (req, res) => {
+    const { media, error } = decodeUpload(req.body);
+    if (error) return res.status(400).json({ error });
+    if (await pruneMedia(store) >= MAX_MEDIA) return res.status(400).json({ error: `Maksimal ${MAX_MEDIA} gambar.` });
+    await store.saveMedia(media);
+    return res.status(201).json({ url: `/api/media/${media.id}` });
   });
 
   const libraryType = (req, res, next) => (LIBRARY_TYPES.includes(req.params.type)

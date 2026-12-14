@@ -364,7 +364,9 @@ function PortfolioPage() {
               <div className="project-grid">
                 {content.projects.map((project, index) => (
                   <article className={`project-card art-${project.art}`} data-reveal style={{ "--delay": `${index * 110}ms` }} key={`${project.title}-${index}`}>
-                    <div className="project-visual"><ProjectArt art={project.art} /></div>
+                    <div className={`project-visual ${project.image ? "has-image" : ""}`}>
+                      {project.image ? <img src={project.image} alt={project.title} loading="lazy" /> : <ProjectArt art={project.art} />}
+                    </div>
                     <p className="project-type">{project.type}</p>
                     <h3>{project.title}</h3>
                   </article>

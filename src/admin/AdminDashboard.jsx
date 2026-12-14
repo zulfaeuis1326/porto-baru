@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { requestApi } from "../api";
 import CollectionManager from "../components/CollectionManager";
 import { CONTENT_UPDATE_STORAGE_KEY } from "../data/content";
+import Icon from "./icons";
 import AnalyticsView from "./views/AnalyticsView";
 import LibraryView, { LIBRARY_VIEWS } from "./views/LibraryView";
 import MessagesView from "./views/MessagesView";
@@ -26,10 +27,12 @@ const COLLECTIONS = {
     description: "Proyek yang tampil di bagian Proyek. Urutan di sini sama dengan urutan di website.",
     itemTitle: (item) => item.title,
     itemMeta: (item) => item.type,
+    itemImage: (item) => item.image,
     fields: [
       { name: "title", label: "Nama proyek", maxLength: 100 },
       { name: "type", label: "Kategori", maxLength: 64, hint: "Contoh: Infrastructure, Web Development" },
-      { name: "art", label: "Ilustrasi", options: [{ value: "network", label: "Jaringan" }, { value: "security", label: "Keamanan" }, { value: "web", label: "Web" }] }
+      { name: "image", label: "Gambar proyek", image: true, ratio: "4 / 3", hint: "Screenshot, foto perangkat, atau diagram. Rasio 4:3 paling pas. Jika kosong, dipakai ilustrasi di bawah." },
+      { name: "art", label: "Ilustrasi (jika tanpa gambar)", options: [{ value: "network", label: "Jaringan" }, { value: "security", label: "Keamanan" }, { value: "web", label: "Web" }] }
     ]
   },
   layanan: {
@@ -182,6 +185,7 @@ function AdminDashboard({ username, onSignedOut, onSiteNameChange }) {
         <CollectionManager
           key={view}
           {...collection}
+          api={api}
           items={content[collection.key]}
           setDirty={setDirty}
           onSave={(items, message) => saveContent({ ...content, [collection.key]: items }, message)}
@@ -201,7 +205,10 @@ function AdminDashboard({ username, onSignedOut, onSiteNameChange }) {
       <aside className="sidebar" id="admin-sidebar">
         <a className="sidebar-brand" href="/">
           <span className="pebble pebble-light" aria-hidden="true">{(content?.settings.siteName || "N").charAt(0).toUpperCase()}</span>
-          <span>{content?.settings.siteName || "Portofolio"}</span>
+          <span className="sidebar-brand-text">
+            <span>{content?.settings.siteName || "Portofolio"}</span>
+            <span className="sidebar-brand-sub">Panel admin</span>
+          </span>
         </a>
         <nav aria-label="Menu admin">
           {NAV_GROUPS.map((group) => (
@@ -216,6 +223,7 @@ function AdminDashboard({ username, onSignedOut, onSiteNameChange }) {
                   aria-current={view === id ? "page" : undefined}
                   onClick={(event) => { event.preventDefault(); navigate(id); }}
                 >
+                  <Icon name={id} />
                   <span>{label}</span>
                   {id === "pesan" && unread > 0 && <span className="count-badge" aria-label={`${unread} belum dibaca`}>{unread}</span>}
                 </a>
@@ -223,7 +231,7 @@ function AdminDashboard({ username, onSignedOut, onSiteNameChange }) {
             </div>
           ))}
         </nav>
-        <a className="sidebar-site-link" href="/" target="_blank" rel="noreferrer">Buka website di tab baru</a>
+        <a className="sidebar-site-link" href="/" target="_blank" rel="noreferrer"><Icon name="luar" /><span>Lihat website</span></a>
       </aside>
       <button className="sidebar-scrim" type="button" aria-label="Tutup menu" tabIndex={menuOpen ? 0 : -1} onClick={() => setMenuOpen(false)}></button>
 
