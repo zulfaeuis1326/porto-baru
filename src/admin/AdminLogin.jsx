@@ -37,7 +37,6 @@ function AdminLogin({ notice, siteName, onSignedIn }) {
       <section className="login-panel">
         <a className="login-back" href="/">Kembali ke website</a>
         <div className="login-card">
-          <span className="pebble" aria-hidden="true">{siteName.charAt(0).toUpperCase()}</span>
           <h1>Masuk ke panel admin</h1>
           <p className="login-lead">Kelola konten, pesan, dan statistik {siteName}.</p>
 
@@ -75,22 +74,21 @@ function AdminLogin({ notice, siteName, onSignedIn }) {
         <p className="login-meta">Sesi berakhir setelah 2 jam tidak aktif atau 8 jam sejak masuk.</p>
       </section>
 
-      <aside className="login-art" aria-hidden="true">
-        <svg viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice">
-          <g className="roots">
-            <path d="M200 0C196 70 230 110 214 170S150 250 168 320 252 400 236 470 176 560 190 600" />
-            <path d="M214 170C260 190 300 170 340 200S380 280 400 290" />
-            <path d="M168 320C120 330 80 300 40 330S0 400 0 410" />
-            <path d="M236 470C280 480 320 520 360 510" />
-            <path d="M190 90C150 100 110 70 70 100" />
-            <path d="M252 400C300 380 330 420 380 400" />
-          </g>
-          <g className="nodes">
-            <circle cx="214" cy="170" r="7" /><circle cx="168" cy="320" r="9" /><circle cx="236" cy="470" r="7" />
-            <circle cx="340" cy="200" r="5" /><circle cx="40" cy="330" r="5" /><circle cx="360" cy="510" r="5" />
-            <circle cx="70" cy="100" r="4" /><circle cx="380" cy="400" r="4" />
-          </g>
-        </svg>
+      <aside className="login-art">
+        <p className="login-art-brand">
+          <span className="pebble pebble-light" aria-hidden="true">{siteName.charAt(0).toUpperCase()}</span>
+          <span>{siteName}</span>
+        </p>
+        <div>
+          <h2>Yang bisa dikelola</h2>
+          <ul>
+            <li>Profil, proyek, layanan, dan pengalaman</li>
+            <li>Unduhan aplikasi dan artikel</li>
+            <li>Pesan dari formulir kontak</li>
+            <li>Statistik kunjungan</li>
+          </ul>
+        </div>
+        <a href="/">{window.location.host}</a>
       </aside>
     </main>
   );
