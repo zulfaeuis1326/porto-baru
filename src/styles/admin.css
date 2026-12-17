@@ -336,24 +336,24 @@
   .login-art .roots path { stroke-dashoffset: 0; }
 }
 
-/* ---------- Menu samping: terang, ikon garis, satu gaya untuk semua menu ---------- */
-.sidebar { gap: 18px; padding: 18px 12px; color: var(--text); background: var(--surface); border-right: 1px solid var(--line); }
-.sidebar-brand { padding: 4px 8px 14px; border-bottom: 1px solid var(--line); color: var(--text); font-size: .95rem; }
-.sidebar .pebble { background: var(--text); color: #fff; }
+/* ---------- Menu samping: biru tua solid, ikon garis, satu gaya untuk semua menu ---------- */
+.sidebar { --side: #1E3A8A; gap: 18px; padding: 18px 12px; color: #fff; background: var(--side); border-right: 0; }
+.sidebar-brand { padding: 4px 8px 16px; border-bottom: 1px solid rgba(255, 255, 255, .14); color: #fff; font-size: .95rem; }
+.sidebar .pebble { background: #fff; color: var(--side); }
 .sidebar-brand-text { display: grid; line-height: 1.25; }
-.sidebar-brand-sub { color: var(--muted); font-size: .8rem; font-weight: 400; }
+.sidebar-brand-sub { color: rgba(255, 255, 255, .62); font-size: .8rem; font-weight: 400; }
 .nav-group + .nav-group { margin-top: 10px; }
-.nav-group-label { padding: 0 10px 4px; color: var(--muted); font-size: .76rem; font-weight: 600; }
-.nav-link { justify-content: flex-start; gap: 10px; padding: 7px 10px; border-radius: 6px; color: #3B4352; font-size: .92rem; }
-.nav-link .icon { flex: none; color: #8A93A3; transition: color 200ms var(--ease); }
-.nav-link:hover { color: var(--text); background: #F1F3F6; }
-.nav-link:hover .icon { color: var(--text); }
-.nav-link.active { position: relative; color: var(--text); background: #EEF1F5; font-weight: 600; }
-.nav-link.active .icon { color: var(--accent); }
-.nav-link.active::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
-.nav-link .count-badge { margin-left: auto; background: var(--text); }
-.sidebar-site-link { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0; color: var(--muted); text-align: left; }
-.sidebar-site-link:hover { color: var(--text); border-color: var(--line); }
+.nav-group-label { padding: 0 10px 4px; color: rgba(255, 255, 255, .55); font-size: .76rem; font-weight: 600; }
+.nav-link { justify-content: flex-start; gap: 10px; padding: 7px 10px; border-radius: 6px; color: rgba(255, 255, 255, .82); font-size: .92rem; }
+.nav-link .icon { flex: none; color: rgba(255, 255, 255, .6); transition: color 200ms var(--ease); }
+.nav-link:hover { color: #fff; background: rgba(255, 255, 255, .09); }
+.nav-link:hover .icon { color: #fff; }
+.nav-link.active { color: var(--side); background: #fff; font-weight: 600; }
+.nav-link.active .icon { color: var(--side); }
+.nav-link .count-badge { margin-left: auto; color: #1E3A8A; background: #FCD34D; }
+.nav-link.active .count-badge { color: #fff; background: var(--side); }
+.sidebar-site-link { display: flex; align-items: center; gap: 10px; padding: 10px 10px 2px; border: 0; border-top: 1px solid rgba(255, 255, 255, .14); border-radius: 0; color: rgba(255, 255, 255, .72); text-align: left; }
+.sidebar-site-link:hover { color: #fff; border-color: rgba(255, 255, 255, .14); }
 
 .topbar h1 { color: var(--text); font-size: 1.25rem; }
 .card-title { font-size: 1.02rem; }
