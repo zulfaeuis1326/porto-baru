@@ -1,3 +1,4 @@
+import Icon from "../icons";
 import { useEffect, useState } from "react";
 import { isPlaceholderEmail } from "../../data/profile";
 import { formatNumber, formatRelative, formatToday, formatWeekday } from "../format";
@@ -44,12 +45,12 @@ function OverviewView({ api, content, onNavigate }) {
       )}
 
       <section className="stat-grid" aria-label="Angka utama">
-        <article className="stat"><p className="stat-label">Pesan belum dibaca</p><p className="stat-value">{formatNumber(data.unreadMessages)}</p><p className="stat-note">dari {formatNumber(data.totalMessages)} pesan</p></article>
-        <article className="stat"><p className="stat-label">Kunjungan hari ini</p><p className="stat-value">{formatNumber(data.visitsToday)}</p></article>
-        <article className="stat"><p className="stat-label">Kunjungan 7 hari</p><p className="stat-value">{formatNumber(data.visitsWeek)}</p></article>
-        <article className="stat"><p className="stat-label">Unduhan terbit</p><p className="stat-value">{formatNumber(data.library.downloads.published)}</p><p className="stat-note">{formatNumber(data.library.downloads.hits)} kali diunduh</p></article>
-        <article className="stat"><p className="stat-label">Artikel terbit</p><p className="stat-value">{formatNumber(data.library.posts.published)}</p><p className="stat-note">{formatNumber(data.library.posts.hits)} kali dibaca</p></article>
-        <article className="stat"><p className="stat-label">Item konten</p><p className="stat-value">{formatNumber(contentTotal)}</p><p className="stat-note">proyek, layanan, pengalaman, testimoni</p></article>
+        <article className="stat" data-section="pesan"><span className="stat-icon" aria-hidden="true"><Icon name="pesan" /></span><p className="stat-label">Pesan belum dibaca</p><p className="stat-value">{formatNumber(data.unreadMessages)}</p><p className="stat-note">dari {formatNumber(data.totalMessages)} pesan</p></article>
+        <article className="stat" data-section="statistik"><span className="stat-icon" aria-hidden="true"><Icon name="statistik" /></span><p className="stat-label">Kunjungan hari ini</p><p className="stat-value">{formatNumber(data.visitsToday)}</p></article>
+        <article className="stat" data-section="ringkasan"><span className="stat-icon" aria-hidden="true"><Icon name="ringkasan" /></span><p className="stat-label">Kunjungan 7 hari</p><p className="stat-value">{formatNumber(data.visitsWeek)}</p></article>
+        <article className="stat" data-section="unduhan"><span className="stat-icon" aria-hidden="true"><Icon name="unduhan" /></span><p className="stat-label">Unduhan terbit</p><p className="stat-value">{formatNumber(data.library.downloads.published)}</p><p className="stat-note">{formatNumber(data.library.downloads.hits)} kali diunduh</p></article>
+        <article className="stat" data-section="artikel"><span className="stat-icon" aria-hidden="true"><Icon name="artikel" /></span><p className="stat-label">Artikel terbit</p><p className="stat-value">{formatNumber(data.library.posts.published)}</p><p className="stat-note">{formatNumber(data.library.posts.hits)} kali dibaca</p></article>
+        <article className="stat" data-section="proyek"><span className="stat-icon" aria-hidden="true"><Icon name="proyek" /></span><p className="stat-label">Item konten</p><p className="stat-value">{formatNumber(contentTotal)}</p><p className="stat-note">proyek, layanan, pengalaman, testimoni</p></article>
       </section>
 
       <div className="split">

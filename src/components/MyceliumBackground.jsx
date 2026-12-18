@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-// Latar berupa jaringan miselium: simpul bergerak pelan, benang tumbuh ke arah kursor,
+// Latar berupa jaringan miselium: simpul mengalir pelan melintasi layar, benang tumbuh ke arah kursor,
 // dan klik mengirim denyut sinyal yang merambat dari simpul ke simpul.
 const LINE = "71, 105, 170";
 const SIGNAL = "37, 99, 235";
@@ -8,6 +8,8 @@ const LINK_DISTANCE = 150;
 const REACH_RADIUS = 210;
 const PULSE_SPEED = 0.42; // piksel per milidetik
 const PULSE_DEPTH = 5;
+const AUTO_PULSE_MS = 2600; // sinyal otomatis supaya latar tetap hidup tanpa interaksi
+const MARGIN = 40;
 
 function seeded(index, salt) {
   const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
@@ -43,7 +45,10 @@ function MyceliumBackground() {
         anchorX: seeded(index, 1) * width,
         anchorY: seeded(index, 2) * height,
         amplitude: 10 + seeded(index, 3) * 22,
-        speed: 0.00012 + seeded(index, 4) * 0.00018,
+        speed: 0.00035 + seeded(index, 4) * 0.0004,
+        // Arus pelan ke kanan-atas; tiap simpul sedikit beda arah dan kecepatan.
+        vx: (0.008 + seeded(index, 7) * 0.014),
+        vy: -(0.002 + seeded(index, 8) * 0.008),
         phase: seeded(index, 5) * Math.PI * 2,
         size: 1.2 + seeded(index, 6) * 1.8,
         x: 0,
@@ -54,9 +59,20 @@ function MyceliumBackground() {
       pulses = [];
     };
 
+    let lastTime = 0;
+    let nextAutoPulse = AUTO_PULSE_MS;
+    // Gerak diperlambat (bukan dihentikan) bila pengguna meminta animasi dikurangi.
+    const tempo = reducedMotion ? 0.35 : 1;
+
     const place = (time) => {
+      const delta = Math.min(64, time - lastTime) * tempo;
+      lastTime = time;
       nodes.forEach((node) => {
-        const drift = reducedMotion ? 0 : time * node.speed;
+        node.anchorX += node.vx * delta;
+        node.anchorY += node.vy * delta;
+        if (node.anchorX > width + MARGIN) node.anchorX = -MARGIN;
+        if (node.anchorY < -MARGIN) node.anchorY = height + MARGIN;
+        const drift = time * node.speed * tempo;
         let x = node.anchorX + Math.sin(drift + node.phase) * node.amplitude;
         let y = node.anchorY + Math.cos(drift * 0.8 + node.phase) * node.amplitude * 0.7;
         const distance = Math.hypot(pointer.x - x, pointer.y - y);
@@ -179,7 +195,21 @@ function MyceliumBackground() {
       });
       pulses.push(...spawned);
 
-      if (!reducedMotion) frameId = window.requestAnimationFrame(draw);
+      if (!reducedMotion && time > nextAutoPulse && document.visibilityState === "visible") {
+        nextAutoPulse = time + AUTO_PULSE_MS;
+        sendPulse(Math.floor(Math.random() * nodes.length), time);
+      }
+      frameId = window.requestAnimationFrame(draw);
+    };
+
+    const sendPulse = (origin, now) => {
+      if (!nodes[origin]) return;
+      nodes[origin].glow = 1;
+      const visited = new Set([origin]);
+      neighbours(origin).forEach((next) => {
+        visited.add(next);
+        pulses.push({ from: origin, to: next, start: now, depth: 1, visited });
+      });
     };
 
     const onPointerMove = (event) => {
@@ -197,23 +227,12 @@ function MyceliumBackground() {
         const distance = Math.hypot(node.x - event.clientX, node.y - event.clientY);
         if (distance < best) { best = distance; nearest = index; }
       });
-      if (nearest < 0) return;
-      nodes[nearest].glow = 1;
-      const visited = new Set([nearest]);
-      const now = performance.now();
-      neighbours(nearest).forEach((next) => {
-        visited.add(next);
-        pulses.push({ from: nearest, to: next, start: now, depth: 1, visited });
-      });
+      if (nearest >= 0) sendPulse(nearest, performance.now());
     };
-    const onResize = () => {
-      resize();
-      if (reducedMotion) draw(0);
-    };
+    const onResize = () => resize();
 
     resize();
-    if (reducedMotion) draw(0);
-    else frameId = window.requestAnimationFrame(draw);
+    frameId = window.requestAnimationFrame(draw);
     window.addEventListener("resize", onResize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.documentElement.addEventListener("pointerleave", onPointerLeave);

@@ -3,6 +3,7 @@ import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { requestApi } from "../api";
 import MyceliumBackground from "../components/MyceliumBackground";
+import ProjectArt from "../components/ProjectArt";
 import { recordVisit } from "../visit";
 import { EntryCard, SECTIONS } from "./LibraryPage";
 import { CONTENT_UPDATE_STORAGE_KEY, DEFAULT_CONTENT } from "../data/content";
@@ -26,35 +27,6 @@ const approachSteps = [
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-
-function ProjectArt({ art }) {
-  if (art === "security") {
-    return (
-      <svg className="project-art" viewBox="0 0 160 120" aria-hidden="true">
-        <path pathLength="1" d="M80 14c22 8 38 9 46 9 0 38-12 66-46 84-34-18-46-46-46-84 8 0 24-1 46-9z" />
-        <path pathLength="1" d="M80 32c13 5 22 6 28 6 0 25-8 43-28 55-20-12-28-30-28-55 6 0 15-1 28-6z" />
-        <circle cx="80" cy="60" r="7" />
-      </svg>
-    );
-  }
-  if (art === "web") {
-    return (
-      <svg className="project-art" viewBox="0 0 160 120" aria-hidden="true">
-        <rect pathLength="1" x="22" y="18" width="88" height="62" rx="14" />
-        <rect pathLength="1" x="50" y="40" width="88" height="62" rx="14" />
-        <path pathLength="1" d="M66 62h44M66 74h28" />
-        <circle cx="34" cy="30" r="3.5" /><circle cx="46" cy="30" r="3.5" />
-      </svg>
-    );
-  }
-  return (
-    <svg className="project-art" viewBox="0 0 160 120" aria-hidden="true">
-      <path pathLength="1" d="M30 30C52 38 58 52 80 60M80 60c18-14 30-22 50-28M80 60c-6 18-18 28-38 34M80 60c14 12 22 22 42 30" />
-      <circle cx="30" cy="30" r="7" /><circle cx="130" cy="32" r="6" />
-      <circle cx="80" cy="60" r="10" /><circle cx="42" cy="94" r="6" /><circle cx="122" cy="90" r="7" />
-    </svg>
-  );
-}
 
 function MagneticLink({ className, children, ...props }) {
   const ref = useRef(null);
@@ -369,6 +341,13 @@ function PortfolioPage() {
                     </div>
                     <p className="project-type">{project.type}</p>
                     <h3>{project.title}</h3>
+                    {project.description && <p className="project-description">{project.description}</p>}
+                    {project.tech && (
+                      <ul className="project-tech" aria-label="Teknologi">
+                        {project.tech.split(",").map((item) => item.trim()).filter(Boolean).map((item) => <li key={item}>{item}</li>)}
+                      </ul>
+                    )}
+                    {project.link && <a className="project-link" href={project.link} target="_blank" rel="noreferrer">Lihat proyek</a>}
                   </article>
                 ))}
               </div>

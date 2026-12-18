@@ -1,7 +1,7 @@
 // Validasi dan pembersihan semua input dari klien. Fungsi mengembalikan null bila data tidak valid.
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ID_PATTERN = /^[a-f0-9]{24}$/;
-const PROJECT_ARTS = ["network", "security", "web"];
+const PROJECT_ARTS = ["network", "security", "web", "server", "cloud", "mobile", "database", "monitoring"];
 
 export function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -57,7 +57,7 @@ export function cleanContent(value) {
   if (!profile.heroTitle || !profile.heroDescription || !EMAIL_PATTERN.test(profile.email)
     || profile.github === null || profile.linkedin === null) return null;
 
-  const projects = cleanEntries(value.projects, [["type", 64], ["title", 100], ["art", 20], ["symbol", 12], ["image", 500]], ["type", "title"]);
+  const projects = cleanEntries(value.projects, [["type", 64], ["title", 100], ["art", 20], ["symbol", 12], ["image", 500], ["description", 280], ["tech", 120], ["link", 300]], ["type", "title"]);
   const services = cleanEntries(value.services, [["symbol", 12], ["title", 100], ["description", 400]], ["title", "description"]);
   const experiences = cleanEntries(value.experiences, [["role", 100], ["organization", 100], ["period", 60], ["description", 500]], ["role", "organization", "period", "description"]);
   const testimonials = cleanEntries(value.testimonials, [["name", 100], ["role", 100], ["quote", 500]], ["name", "role", "quote"]);
@@ -71,8 +71,8 @@ export function cleanContent(value) {
     showDownloads: value.settings.showDownloads !== false,
     showArticles: value.settings.showArticles !== false
   };
-  projects?.forEach((project) => { project.image = cleanImage(project.image); });
-  if (!settings.siteName || !projects || projects.some((project) => !PROJECT_ARTS.includes(project.art) || project.image === null)
+  projects?.forEach((project) => { project.image = cleanImage(project.image); project.link = cleanUrl(project.link, 300); });
+  if (!settings.siteName || !projects || projects.some((project) => !PROJECT_ARTS.includes(project.art) || project.image === null || project.link === null)
     || !services || !experiences || !testimonials) return null;
   return { profile, projects, services, experiences, testimonials, settings };
 }

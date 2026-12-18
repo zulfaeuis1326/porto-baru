@@ -1,0 +1,21 @@
+/* Ilustrasi proyek: dipakai di website dan pemilih ilustrasi di panel admin. */
+.project-art { --art-line: #1E3A8A; --art-dot: #2563EB; --art-panel: #FFFFFF; width: 72%; height: auto; overflow: visible; }
+.project-art path,
+.project-art rect {
+  fill: none;
+  stroke: var(--art-line);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.project-art .soft { fill: var(--art-panel); }
+.project-art .flow { stroke: var(--art-dot); stroke-dasharray: 3 7; animation: art-flow 1.6s linear infinite; }
+.project-art circle { fill: var(--art-dot); transform-box: fill-box; transform-origin: center; }
+.project-art .blink { animation: art-blink 2.2s ease-in-out infinite; }
+@keyframes art-flow { to { stroke-dashoffset: -20; } }
+@keyframes art-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) {
+  .project-art .flow, .project-art .blink { animation: none; }
+}

@@ -28,11 +28,16 @@ const COLLECTIONS = {
     itemTitle: (item) => item.title,
     itemMeta: (item) => item.type,
     itemImage: (item) => item.image,
+    itemArt: (item) => item.art,
+    itemBody: (item) => item.description,
     fields: [
       { name: "title", label: "Nama proyek", maxLength: 100 },
-      { name: "type", label: "Kategori", maxLength: 64, hint: "Contoh: Infrastructure, Web Development" },
+      { name: "type", label: "Kategori", maxLength: 64, placeholder: "Infrastructure, Web Development" },
+      { name: "description", label: "Deskripsi singkat", maxLength: 280, multiline: true, optional: true, placeholder: "Masalah yang diselesaikan dan hasilnya." },
+      { name: "tech", label: "Teknologi", maxLength: 120, optional: true, placeholder: "MikroTik, VLAN, React", hint: "Pisahkan dengan koma. Tampil sebagai label kecil." },
+      { name: "link", label: "Link proyek", type: "url", maxLength: 300, optional: true, placeholder: "https://", hint: "Repo GitHub, demo, atau artikel. Harus https://." },
       { name: "image", label: "Gambar proyek", image: true, ratio: "4 / 3", hint: "Screenshot, foto perangkat, atau diagram. Rasio 4:3 paling pas. Jika kosong, dipakai ilustrasi di bawah." },
-      { name: "art", label: "Ilustrasi (jika tanpa gambar)", options: [{ value: "network", label: "Jaringan" }, { value: "security", label: "Keamanan" }, { value: "web", label: "Web" }] }
+      { name: "art", label: "Ilustrasi (dipakai jika tanpa gambar)", art: true }
     ]
   },
   layanan: {
@@ -240,7 +245,7 @@ function AdminDashboard({ username, onSignedOut, onSiteNameChange }) {
           <button className="menu-button" type="button" aria-controls="admin-sidebar" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
             Menu
           </button>
-          <h1>{VIEW_TITLES[view]}</h1>
+          <h1><span className="topbar-icon" aria-hidden="true"><Icon name={view} /></span>{VIEW_TITLES[view]}</h1>
           <div className="topbar-account">
             <span className="account-name">{username}</span>
             <button className="btn btn-quiet" type="button" onClick={logout}>Keluar</button>

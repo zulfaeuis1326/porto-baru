@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ImageField from "../admin/ImageField";
+import ProjectArt, { PROJECT_ARTS } from "./ProjectArt";
 
 function ItemForm({ api, fields, initial, saving, onCancel, onSubmit, submitLabel }) {
   const [draft, setDraft] = useState(initial);
@@ -17,10 +18,27 @@ function ItemForm({ api, fields, initial, saving, onCancel, onSubmit, submitLabe
             </div>
           );
         }
+        if (field.art) {
+          return (
+            <fieldset className="span-all art-picker" key={field.name}>
+              <legend>{field.label}</legend>
+              {field.hint && <p className="field-hint">{field.hint}</p>}
+              <div className="art-options">
+                {PROJECT_ARTS.map(([art, label]) => (
+                  <label className={`art-option ${value === art ? "is-selected" : ""}`} key={art}>
+                    <input type="radio" name={field.name} value={art} checked={value === art} onChange={update} required />
+                    <ProjectArt art={art} />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          );
+        }
         return (
-          <label className="field" key={field.name}>
+          <label className={`field ${field.wide ? "span-all" : ""}`} key={field.name}>
             <span className="field-label-row">
-              <span>{field.label}</span>
+              <span>{field.label}{field.optional && <span className="optional"> (opsional)</span>}</span>
               {field.maxLength && field.multiline && <span className="counter">{value.length}/{field.maxLength}</span>}
             </span>
             {field.options ? (
@@ -29,9 +47,9 @@ function ItemForm({ api, fields, initial, saving, onCancel, onSubmit, submitLabe
                 {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
             ) : field.multiline ? (
-              <textarea name={field.name} value={value} onChange={update} maxLength={field.maxLength} rows="4" required />
+              <textarea name={field.name} value={value} onChange={update} maxLength={field.maxLength} rows="4" required={!field.optional} placeholder={field.placeholder} />
             ) : (
-              <input name={field.name} value={value} onChange={update} maxLength={field.maxLength} required />
+              <input name={field.name} type={field.type || "text"} value={value} onChange={update} maxLength={field.maxLength} required={!field.optional} placeholder={field.placeholder} />
             )}
             {field.hint && <span className="field-hint">{field.hint}</span>}
           </label>
@@ -45,7 +63,7 @@ function ItemForm({ api, fields, initial, saving, onCancel, onSubmit, submitLabe
   );
 }
 
-function CollectionManager({ api, title, description, items, fields, itemTitle, itemMeta, itemBody, itemImage, onSave, setDirty }) {
+function CollectionManager({ api, title, description, items, fields, itemTitle, itemMeta, itemBody, itemImage, itemArt, onSave, setDirty }) {
   const [editing, setEditing] = useState(null); // null, "new", atau indeks item
   const [saving, setSaving] = useState(false);
 
@@ -117,12 +135,12 @@ function CollectionManager({ api, title, description, items, fields, itemTitle, 
               ) : (
                 <>
                   {itemImage ? (
-                    <span className="item-thumb">{itemImage(item) ? <img src={itemImage(item)} alt="" /> : <span>{index + 1}</span>}</span>
+                    <span className="item-thumb">{itemImage(item) ? <img src={itemImage(item)} alt="" /> : itemArt ? <ProjectArt art={itemArt(item)} /> : <span>{index + 1}</span>}</span>
                   ) : <span className="item-position">{index + 1}</span>}
                   <div className="item-body">
                     <h2 className="item-title">{itemTitle(item)}</h2>
                     {itemMeta(item) && <p className="item-meta">{itemMeta(item)}</p>}
-                    {itemBody && <p className="item-text">{itemBody(item)}</p>}
+                    {itemBody?.(item) && <p className="item-text">{itemBody(item)}</p>}
                   </div>
                   <div className="item-actions">
                     <button className="btn btn-quiet" type="button" onClick={() => move(index, -1)} disabled={saving || editing !== null || index === 0} aria-label={`Naikkan ${itemTitle(item)}`}>Naik</button>

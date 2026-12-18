@@ -159,6 +159,14 @@ describe("Autentikasi dan admin", () => {
     const valid = await call("/api/admin/content", { method: "PUT", cookie, body: { ...current, profile: { ...current.profile, github: "https://github.com/contoh" } } });
     assert.equal(valid.status, 200);
     assert.equal(valid.data.content.profile.github, "https://github.com/contoh");
+
+    const project = { type: "Cloud", title: "Uji", art: "cloud", description: "Deskripsi", tech: "A, B", link: "https://contoh.id/x" };
+    const badLink = await call("/api/admin/content", { method: "PUT", cookie, body: { ...current, projects: [{ ...project, link: "http://contoh.id" }] } });
+    assert.equal(badLink.status, 400);
+    const saved = await call("/api/admin/content", { method: "PUT", cookie, body: { ...current, projects: [project] } });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.data.content.projects[0].art, "cloud");
+    assert.equal(saved.data.content.projects[0].link, "https://contoh.id/x");
   });
 
   test("ekspor backup tidak menyertakan data autentikasi", async () => {
