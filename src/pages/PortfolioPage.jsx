@@ -247,6 +247,7 @@ function PortfolioPage() {
                 </a>
               </li>
             ))}
+            {libraryLinks.length > 0 && <li className="nav-divider" aria-hidden="true"></li>}
             {libraryLinks.map(([path, label]) => <li key={path}><a href={`/${path}`}>{label}</a></li>)}
             <li className="nav-admin"><a href="/admin">Admin</a></li>
           </ul>
