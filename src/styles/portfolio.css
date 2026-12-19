@@ -125,25 +125,55 @@ ul, ol { list-style: none; }
   transform: translate(var(--indicator-x), -50%);
   transition: transform 450ms var(--ease), width 450ms var(--ease), opacity 300ms var(--ease);
 }
-.nav-links a {
+.nav-links a, .nav-dropdown-toggle {
   position: relative;
   display: flex;
   align-items: center;
-  height: 38px;
+  gap: 6px;
+  height: 36px;
   padding: 0 14px;
+  border: 0;
   border-radius: 10px;
-  font-size: .94rem;
-  font-weight: 500;
-  line-height: 1;
+  background: transparent;
+  font: 500 .94rem/1 var(--font-body);
   color: var(--text-soft);
-  transition: color 250ms var(--ease), background-color 250ms var(--ease);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 200ms var(--ease), background-color 200ms var(--ease);
 }
-.nav-links a:hover { color: var(--navy); }
+/* Potong ruang ascender/descender font supaya teks benar-benar di tengah tombol. */
+.nav-links > li > a, .nav-dropdown-toggle { text-box: trim-both cap alphabetic; }
+.nav-links a:hover, .nav-dropdown-toggle:hover { color: var(--navy); }
 .nav-links a.active { color: var(--accent-strong); font-weight: 600; }
-.nav-divider { width: 1px; height: 22px; margin: 0 8px; background: rgba(15, 23, 42, .14); }
-.nav-admin { margin-left: 8px; }
-.nav-admin a { color: #fff; background: var(--navy); font-weight: 600; }
-.nav-admin a:hover { color: #fff; background: var(--accent-strong); }
+.nav-links::before { height: 36px; }
+
+.nav-dropdown { position: relative; margin-left: 4px; padding-left: 8px; border-left: 1px solid rgba(15, 23, 42, .12); }
+.nav-dropdown-toggle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 200ms var(--ease); }
+.nav-dropdown.open .nav-dropdown-toggle { color: var(--navy); background: rgba(15, 23, 42, .05); }
+.nav-dropdown.open .nav-dropdown-toggle svg { transform: rotate(180deg); }
+.nav-dropdown-panel {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  display: grid;
+  gap: 4px;
+  width: 280px;
+  padding: 8px;
+  border: 1px solid rgba(15, 23, 42, .1);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, .14);
+  list-style: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease), visibility 0s 180ms;
+}
+.nav-dropdown.open .nav-dropdown-panel { opacity: 1; visibility: visible; transform: none; transition: opacity 180ms var(--ease), transform 180ms var(--ease); }
+.nav-dropdown-panel a { display: grid; gap: 4px; height: auto; padding: 10px 12px; white-space: normal; }
+.nav-dropdown-panel a:hover { background: rgba(37, 99, 235, .06); }
+.nav-dropdown-panel strong { color: var(--navy); font-weight: 600; font-size: .94rem; }
+.nav-dropdown-panel span { color: var(--text-soft); font-size: .84rem; font-weight: 400; line-height: 1.4; }
 
 .nav-toggle { display: none; }
 
@@ -424,45 +454,48 @@ ul, ol { list-style: none; }
     z-index: 2;
     display: grid;
     place-content: center;
-    gap: 6px;
+    gap: 4px;
     width: 40px;
     height: 40px;
-    border: 0;
+    border: 1px solid rgba(15, 23, 42, .12);
     border-radius: 10px;
-    background: var(--navy);
+    background: #fff;
     cursor: pointer;
   }
-  .nav-toggle span { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--bg); transition: transform 400ms var(--ease); }
-  .nav-toggle.open span:first-child { transform: translateY(4px) rotate(45deg); }
-  .nav-toggle.open span:last-child { transform: translateY(-4px) rotate(-45deg); }
+  .nav-toggle span { display: block; width: 16px; height: 1.5px; border-radius: 2px; background: var(--navy); transition: transform 250ms var(--ease), opacity 200ms var(--ease); }
+  .nav-toggle.open span:first-child { transform: translateY(5.5px) rotate(45deg); }
+  .nav-toggle.open span:nth-child(2) { opacity: 0; }
+  .nav-toggle.open span:last-child { transform: translateY(-5.5px) rotate(-45deg); }
+  .nav { height: 56px; }
+  /* Menu HP: panel kecil di kanan atas, bukan daftar selebar layar. */
   .nav-links {
     position: absolute;
-    top: calc(100% + 10px);
-    left: 0;
+    top: calc(100% + 8px);
     right: 0;
     display: grid;
-    gap: 4px;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: 28px;
-    background: var(--bg);
-    box-shadow: 0 20px 40px rgba(15, 23, 42, .18);
+    gap: 2px;
+    width: min(260px, calc(100vw - 32px));
+    padding: 6px;
+    border: 1px solid rgba(15, 23, 42, .1);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, .16);
     opacity: 0;
     visibility: hidden;
-    transform: translateY(-8px) scale(.98);
-    transform-origin: top center;
-    transition: opacity 350ms var(--ease), transform 350ms var(--ease), visibility 0s 350ms;
+    transform: translateY(-4px);
+    transform-origin: top right;
+    transition: opacity 180ms var(--ease), transform 180ms var(--ease), visibility 0s 180ms;
   }
-  .nav-links.open { opacity: 1; visibility: visible; transform: none; transition: opacity 350ms var(--ease), transform 350ms var(--ease); }
+  .nav-links.open { opacity: 1; visibility: visible; transform: none; transition: opacity 180ms var(--ease), transform 180ms var(--ease); }
   .nav-links::before { display: none; }
-  .nav-links a { padding: 13px 18px; font-size: 1.02rem; }
-  .nav { height: 56px; }
-  .nav-links { border-radius: 16px; }
-  .nav-links a { height: auto; }
-  .nav-links a.active { color: var(--accent-strong); background: color-mix(in srgb, var(--accent) 10%, #fff); }
-  .nav-divider { width: auto; height: 1px; margin: 4px 8px; }
-  .nav-admin { margin: 6px 0 0; }
-  .nav-admin a { justify-content: center; }
+  .nav-links a { height: 40px; padding: 0 12px; font-size: .96rem; }
+  .nav-links a.active { background: rgba(37, 99, 235, .08); }
+  .nav-dropdown { margin: 4px 0 0; padding: 4px 0 0; border-left: 0; border-top: 1px solid rgba(15, 23, 42, .08); }
+  .nav-dropdown-toggle { display: none; }
+  .nav-dropdown-panel { position: static; width: auto; padding: 0; border: 0; box-shadow: none; opacity: 1; visibility: inherit; transform: none; }
+  .nav-dropdown-panel a { height: 40px; padding: 0 12px; display: flex; }
+  .nav-dropdown-panel span { display: none; }
+  .nav-dropdown-panel strong { font-weight: 500; color: var(--text-soft); }
   .hero { padding-top: 120px; }
   .hero-blob { right: -40vw; width: 110vw; opacity: .8; }
   .approach-section, .projects-section { border-radius: 28px; }

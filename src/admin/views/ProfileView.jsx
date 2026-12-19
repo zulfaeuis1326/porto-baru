@@ -4,10 +4,13 @@ import { isPlaceholderEmail } from "../../data/profile";
 const FIELDS = ["heroTitle", "heroDescription", "email", "location", "github", "linkedin"];
 
 function ProfileView({ content, saveContent, setDirty }) {
-  const initial = useMemo(() => Object.fromEntries(FIELDS.map((field) => [field, content.profile[field] || ""])), [content.profile]);
+  const initial = useMemo(() => ({
+    ...Object.fromEntries(FIELDS.map((field) => [field, content.profile[field] || ""])),
+    siteName: content.settings.siteName
+  }), [content.profile, content.settings.siteName]);
   const [form, setForm] = useState(initial);
   const [saving, setSaving] = useState(false);
-  const dirty = FIELDS.some((field) => form[field] !== initial[field]);
+  const dirty = [...FIELDS, "siteName"].some((field) => form[field] !== initial[field]);
 
   useEffect(() => { setDirty(dirty); }, [dirty, setDirty]);
   useEffect(() => () => setDirty(false), [setDirty]);
@@ -17,14 +20,22 @@ function ProfileView({ content, saveContent, setDirty }) {
   const submit = async (event) => {
     event.preventDefault();
     setSaving(true);
-    await saveContent({ ...content, profile: { ...content.profile, ...form } }, "Profil disimpan.");
+    const { siteName, ...profile } = form;
+    await saveContent({ ...content, profile: { ...content.profile, ...profile }, settings: { ...content.settings, siteName } }, "Profil disimpan.");
     setSaving(false);
   };
 
   return (
     <div className="split split-wide">
       <form className="card stack-tight" onSubmit={submit}>
-        <h2 className="card-title">Bagian utama</h2>
+        <h2 className="card-title">Nama</h2>
+        <label className="field">
+          <span className="field-label-row"><span>Nama situs</span><span className="counter">{form.siteName.length}/40</span></span>
+          <input name="siteName" value={form.siteName} onChange={update} maxLength="40" required />
+          <span className="field-hint">Tampil di navbar, footer, judul tab browser, dan panel admin.</span>
+        </label>
+
+        <h2 className="card-title spaced">Bagian utama</h2>
         <label className="field">
           <span className="field-label-row"><span>Judul</span><span className="counter">{form.heroTitle.length}/64</span></span>
           <input name="heroTitle" value={form.heroTitle} onChange={update} maxLength="64" required />

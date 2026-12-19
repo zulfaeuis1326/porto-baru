@@ -11,7 +11,6 @@ import { isPlaceholderEmail } from "../data/profile";
 import "../styles/portfolio.css";
 
 const navigation = [
-  ["top", "Beranda"],
   ["approach", "Tentang"],
   ["services", "Layanan"],
   ["projects", "Proyek"],
@@ -47,6 +46,8 @@ function MagneticLink({ className, children, ...props }) {
 
 function PortfolioPage() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [publicationsOpen, setPublicationsOpen] = useState(false);
+  const navRef = useRef(null);
   const [activeMenu, setActiveMenu] = useState("top");
   const [scrolled, setScrolled] = useState(false);
   const [content, setContent] = useState(DEFAULT_CONTENT);
@@ -164,12 +165,19 @@ function PortfolioPage() {
     return () => window.removeEventListener("resize", moveIndicator);
   }, [moveIndicator]);
 
+  // Menu HP dan dropdown Publikasi tertutup dengan Escape atau klik di luar navbar.
   useEffect(() => {
-    if (!menuOpen) return undefined;
-    const onKey = (event) => { if (event.key === "Escape") setMenuOpen(false); };
+    if (!menuOpen && !publicationsOpen) return undefined;
+    const close = () => { setMenuOpen(false); setPublicationsOpen(false); };
+    const onKey = (event) => { if (event.key === "Escape") close(); };
+    const onPointer = (event) => { if (!navRef.current?.contains(event.target)) close(); };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [menuOpen]);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [menuOpen, publicationsOpen]);
 
   const sendContactMessage = async (event) => {
     event.preventDefault();
@@ -219,7 +227,7 @@ function PortfolioPage() {
       <div className="grain" aria-hidden="true"></div>
 
       <header className={`site-header ${scrolled ? "is-scrolled" : ""}`}>
-        <nav className="nav container" aria-label="Navigasi utama">
+        <nav className="nav container" aria-label="Navigasi utama" ref={navRef}>
           <a className="brand" href="#top" onClick={(event) => scrollToSection(event, "top")}>
             <span className="brand-pebble" aria-hidden="true">{brandInitial}</span>
             <span>{settings.siteName}</span>
@@ -232,7 +240,7 @@ function PortfolioPage() {
             aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
             onClick={() => setMenuOpen((open) => !open)}
           >
-            <span></span><span></span>
+            <span></span><span></span><span></span>
           </button>
           <ul className={`nav-links ${menuOpen ? "open" : ""}`} id="nav-links" ref={navListRef}>
             {visibleNavigation.map(([id, label]) => (
@@ -247,9 +255,25 @@ function PortfolioPage() {
                 </a>
               </li>
             ))}
-            {libraryLinks.length > 0 && <li className="nav-divider" aria-hidden="true"></li>}
-            {libraryLinks.map(([path, label]) => <li key={path}><a href={`/${path}`}>{label}</a></li>)}
-            <li className="nav-admin"><a href="/admin">Admin</a></li>
+            {libraryLinks.length > 0 && (
+              <li className={`nav-dropdown ${publicationsOpen ? "open" : ""}`}>
+                <button type="button" className="nav-dropdown-toggle" aria-expanded={publicationsOpen} aria-controls="nav-publications"
+                  onClick={() => setPublicationsOpen((open) => !open)}>
+                  Publikasi
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+                </button>
+                <ul className="nav-dropdown-panel" id="nav-publications">
+                  {libraryLinks.map(([path, label]) => (
+                    <li key={path}>
+                      <a href={`/${path}`}>
+                        <strong>{label}</strong>
+                        <span>{SECTIONS[path].description}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            )}
           </ul>
         </nav>
       </header>
@@ -460,7 +484,7 @@ function PortfolioPage() {
           </div>
         </div>
         <div className="container footer-bottom">
-          <p>© {new Date().getFullYear()} Najib</p>
+          <p>© {new Date().getFullYear()} {settings.siteName}</p>
           <a href="#top" onClick={(event) => scrollToSection(event, "top")}>Kembali ke atas</a>
         </div>
       </footer>
